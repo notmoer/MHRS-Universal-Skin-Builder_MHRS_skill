@@ -1,0 +1,1 @@
+源码版：将有权使用的兼容女性 STM pl279 参考文件直接放在本目录，或通过 --template 指定目录。静态八件、物理十件，详见 docs/TEMPLATES.md。本地模型版已配套，先运行 python -B scripts/doctor.py。

@@ -1,0 +1,1 @@
+放入自己有权使用的完整人物模型 ZIP。示例：python -B scripts/run_pipeline.py --choice 3 --input input/model.zip --out output/run1。请勿把模型上传到源码仓库。

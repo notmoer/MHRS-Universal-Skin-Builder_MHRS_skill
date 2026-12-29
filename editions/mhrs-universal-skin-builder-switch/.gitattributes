@@ -1,0 +1,4 @@
+* text=auto eol=lf
+*.cmd text eol=crlf
+assets/bone_samples/*.json -text
+LICENSE -text

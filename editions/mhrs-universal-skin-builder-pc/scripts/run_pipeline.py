@@ -1,0 +1,248 @@
+#!/usr/bin/env python3
+"""Offline stable pl279 builder. No uploads or installation."""
+import os
+os.environ['OPENBLAS_NUM_THREADS']='1'
+import argparse, json, sys, tempfile, subprocess, zipfile, gc
+from pathlib import Path
+from datetime import datetime
+from core.archive import extract_zip_safe
+from core.config import load_config, DEFAULTS
+from core.hashutil import sha_bytes,sha_file
+from core.paths import safe_name
+import verify_output as verify
+from verify_output import must, safe_out, template_path, PREFIX, MOD, AUX, MESH
+import pmx_parse,pak_io
+HERE=Path(__file__).resolve().parent
+
+
+def dump(path,content):
+    path.write_text(json.dumps(content,ensure_ascii=False,allow_nan=False,indent=2),encoding='utf8')
+
+
+def select(inp,work,selection,palette,overrides,dense=False):
+    if inp.is_file() and inp.suffix.lower()=='.pmx':
+        must(not selection or selection==inp.name,'--select 应匹配指定 PMX')
+        paths=[inp]; root=inp.parent
+    else:
+        if inp.is_file() and inp.suffix.lower()=='.zip':
+            root=work/'input'; extract_zip_safe(inp,root,dict(max_total=2*1024**3,max_single=512*1024**2))
+        elif inp.is_dir(): root=inp
+        else: raise ValueError('请提供带贴图的 PMX、模型目录或 ZIP')
+        paths=[p for p in sorted(root.rglob('*')) if p.suffix.lower()=='.pmx' and '__MACOSX' not in p.parts and not p.name.startswith('._')]
+        if selection: paths=[p for p in paths if p.relative_to(root).as_posix()==selection]
+    must(0<len(paths)<=24,'没有可选 PMX 或超过 24 个，请用 --select 指定模型相对路径')
+    for p in paths:
+        must(not p.is_symlink() and p.resolve().is_relative_to(root) and p.is_file() and p.stat().st_size<=128*1024**2,'无效或过大的 PMX: '+p.name)
+    if len(paths)>1:
+        import rig
+        candidates=[]
+        for p in paths:
+            d,_=pmx_parse.parse(p,allow_dense=dense)
+            try: rig._map(d['bones'],palette,overrides)
+            except ValueError: pass
+            else: candidates.append(p)
+            del d
+        must(len(candidates)==1,'主体不明确，请用 --select 指定：'+', '.join(p.relative_to(root).as_posix() for p in paths)); paths=candidates
+    pmx=paths[0]; data,_=pmx_parse.parse(pmx,allow_dense=dense)
+    ch=data['meta']['checks']; must(ch['parent_indices_valid'] and ch['material_sum_matches'],'骨骼父索引或材质面数异常')
+    must(all(data['weights']),'PMX 含无权重顶点，请先修复')
+    return pmx,data
+
+
+def adapt(data,ref,cfg,out,overrides,report):
+    import rig
+    audit={}
+    try:pos,norm,j,w,rg=rig.convert(data,ref,cfg['fit'],overrides,audit)
+    finally:dump(out/'bone_map.json',audit)
+    report['rig']=rg
+    return pos,norm,j,w,rg
+
+
+QUESTION='骨骼拟合完成，选择制作方式：1 自动物理成品；2 手绘 Blender 工程（等待回传）；3 无局部物理成品（直接打包）。'
+
+def parse_choice(text):
+    return {'1':'yes','自动':'yes','是':'yes','y':'yes','yes':'yes',
+            '2':'no','手动':'no','手绘':'no','否':'no','n':'no','no':'no',
+            '3':'static','静态':'static','无物理':'static','无局部物理':'static',
+            '不带物理骨骼':'static','无物理成品':'static','static':'static','stable':'static'}.get(text.strip().lower(),'ask')
+
+def main():
+    ap=argparse.ArgumentParser(description='5.3.0-rc.2—PC 高密度 PMX → MHRS STM 女性 pl279：自动减面 / 静态 / 模板物理')
+    ap.add_argument('--decimate',choices=('if_needed','never','always'),help='默认超过预算才减面')
+    ap.add_argument('--vertex-budget',type=int,default=None)
+    ap.add_argument('--choice',choices=['1','2','3'],help='选择一次直接执行：1 自动，2 手绘工程，3 静态')
+    ap.add_argument('--triangle-budget',type=int,default=490000)
+    ap.add_argument('--physics-parts',help='template 专用：auto 至少一个；或 hair,skirt,breast 子集，列出的每项都必须成功')
+    ap.add_argument('--local-physics',choices=['ask','yes','no','static'],help='拟合后询问、自动物理、手绘工程、无物理成品')
+    ap.add_argument('--resume-blend',type=Path,help='回传本技能导出的 .blend，与原 --input 搭配')
+    ap.add_argument('--chain-backend',choices=('auto','plugin','builtin'),default='auto',help='自动链：默认本地插件优先；plugin 强制使用；builtin 仅内置')
+    ap.add_argument('model',nargs='?'); ap.add_argument('--input'); ap.add_argument('--select'); ap.add_argument('--template'); ap.add_argument('--out'); ap.add_argument('--config'); ap.add_argument('--name',default='Pl279Skin')
+    ap.add_argument('--physics',choices=['stable','hybrid','native','template']); ap.add_argument('--require-physics',action='store_true'); ap.add_argument('--quality',choices=['low','balanced','high','ultra']); ap.add_argument('--fit')
+    ap.add_argument('--bone-map',type=Path);ap.add_argument('--garment',choices=['auto','off','on'])
+    ap.add_argument('--repair',choices=['auto','off'],default='auto');ap.add_argument('--max-trials',type=int,choices=range(1,7),default=6)
+    ap.add_argument('--specular-roughness',action='store_true',help='只在缺少粗糙度图时按 PMX 镜面指数近似')
+    for opt,kind in [('cut',float),('power',float),('iterations',int),('projection',int)]:ap.add_argument('--'+opt,type=kind)
+    a=ap.parse_args(); report=dict(platform=verify.PLATFORM,edition=verify.EDITION,texture_layout=verify.LAYOUT,ok=False,build_status='BLOCKED',publishable=False,runtime='UNVERIFIED',stage='CONFIG',installable_artifacts=[])
+    try:
+        must(sum(arg.split('=',1)[0]=='--choice' for arg in sys.argv[1:])<=1,'一次只能选一个编号')
+        if a.choice:
+            must(not a.local_physics and not a.resume_blend and a.physics in (None,'template'),'--choice 与其他选择互斥')
+            a.local_physics=parse_choice(a.choice);a.physics='template'
+        adaptive=a.vertex_budget is None
+        if adaptive:a.vertex_budget=260000
+        must(not(a.input and a.model),'只指定一个输入')
+        raw=a.input or a.model
+        if not raw:
+            inbox=HERE.parent/'input'; zips=[p for p in inbox.glob('*') if p.suffix.lower()=='.zip']
+            must(len(zips)<=1 and not (zips and any(p.suffix.lower()=='.pmx' for p in inbox.rglob('*'))),'input 中请只放一个模型包')
+            raw=zips[0] if zips else inbox
+        inp=Path(raw).expanduser().resolve(strict=True); name=safe_name(a.name)
+        must(len(name)<=60 and all(c.isalnum() or c in ' _-' for c in name),'名称仅允许中英文、数字、空格、下划线和短横线')
+        name+=verify.EDITION
+        out=safe_out(a.out or (Path.cwd()/'output'/datetime.now().strftime('pl279_STM_%Y%m%d_%H%M%S_%f')))
+        must(not inp.is_dir() or not out.is_relative_to(inp),'输出不能放入输入模型目录，请用 --out 指定新目录')
+        out.mkdir(parents=True,exist_ok=False)
+    except Exception as e:
+        print(json.dumps({**report,'error':str(e)},ensure_ascii=False)); return 2
+    import repair
+    doc=dict(platform=verify.PLATFORM,mode=a.repair,budget=a.max_trials,attempts=[],status='DETECT',locked=[])
+    try:
+        cfg=load_config(a.config,a.require_physics,a.physics,a.quality,a.fit,{k:getattr(a,k) for k in DEFAULTS['relax']}); report['config']=cfg
+        manual=json.loads(Path(a.config).read_text('utf8')).get('relax',{}) if a.config else {}
+        doc['locked']=[k for k in ('cut','power','iterations','projection') if k in manual or getattr(a,k) is not None]
+        overrides=json.loads(a.bone_map.read_text('utf-8-sig')) if a.bone_map else None
+        if a.bone_map:must(isinstance(overrides,dict),'--bone-map 必须是 JSON 对象')
+        mode=cfg['physics']['mode']; physical=mode=='template'; ctx=None
+        must(not (a.resume_blend and a.local_physics),'回传不可同时指定自动/手动选择')
+        must(physical or (not a.resume_blend and a.local_physics in (None,'static')),'请选择一键物理制作入口')
+        must(physical or cfg['physics']==DEFAULTS['physics'],'仅支持 stable、template，不支持 native/hybrid 或静态强制物理')
+        must(physical or a.physics_parts is None,'--physics-parts 需 --physics template')
+        must(physical or a.chain_backend=='auto','--chain-backend 需 --physics template')
+        must(not cfg['physics']['preserve_source_chains'] and not cfg['physics']['allow_silent_fallback'],'不支持源链求解或静默降级')
+        for key in DEFAULTS:
+            if key not in ('quality','fit','relax','physics'): must(cfg[key]==DEFAULTS[key],'此构建不支持非默认配置：'+key)
+        size={'low':512,'balanced':1024,'high':2048,'ultra':4096}[cfg['quality']['preset']]
+        must(not cfg['quality']['auto_lod'],'不支持生成额外 LOD')
+        must(10000<=a.vertex_budget<=450000 and 10000<=a.triangle_budget<=1500000,'减面预算须在 1万~45万顶点 / 1万~150万面')
+        reduction=cfg['quality']['auto_decimate']=a.decimate or cfg['quality']['auto_decimate']
+        report['stage']='TEMPLATE'; template=template_path(a.template)
+        import numpy as np, geometry, rig, surface, relax
+        from mesh_v4 import V4Mesh
+        ref=V4Mesh((template/Path(MESH).name).read_bytes()); geometry.validate(ref)
+        with tempfile.TemporaryDirectory(prefix='.work_',dir=out) as work:
+            work=Path(work); stage=work/'check'; stage.mkdir()
+            report['stage']='INPUT'; pmx,data=select(inp,work,a.select,ref.skin_bone_names,overrides,reduction!='never'); digest=sha_file(pmx)
+            report['input']=dict(file=pmx.name,sha256=digest,triangles=len(data['faces'])//3,vertices=len(data['weights']),bones=len(data['bones']),rigids=len(data['rigid_bodies']),joints=len(data['joints']),deform_counts=data['meta']['deform_counts'])
+            report['limitations']=['stable：头发、裙摆等按父骨跟随，无动态物理','无表情、软体、额外UV、toon或球面效果；SDEF/QDEF 线性化','离线诊断不代表实机兼容']
+            doc.update(input_sha256=digest,inventory=repair.inventory(data));repair.write(out,doc)
+            import density51
+            report['stage']='DECIMATE'
+            if reduction!='never' and (reduction=='always' or len(data['weights'])>a.vertex_budget or len(data['faces'])//3>a.triangle_budget):
+                audit={}
+                try:targets=rig._map(data['bones'],ref.skin_bone_names,overrides,audit)[0]
+                except ValueError:
+                    dump(out/'bone_map.json',audit);raise
+                missing=sorted({k for row in data['weights'] for k,w in row if w>0 and (not 0<=k<len(targets) or not targets[k])})
+                if missing:
+                    audit['unmapped_weighted']=missing;dump(out/'bone_map.json',audit)
+                    raise ValueError('减面前存在未映射正权重，源骨编号：'+str(missing[:32]))
+            density=doc['density']=report['density']=density51.reduce(data,reduction,a.vertex_budget,a.triangle_budget,adaptive=adaptive and reduction=='if_needed')
+            if density['applied']:
+                density['hair_corrected']=density51.hair_support(data,targets)
+                report['limitations'].append('高密度模型已减面；成品点面映射对应简化网格，不是原始 PMX 索引')
+            dump(out/'density_report.json',density);repair.write(out,doc)
+            data['infer_roughness']=a.specular_roughness
+            report['stage']='RIG'; pos,norm,j,w,rg=adapt(data,ref,cfg,out,overrides,report)
+            choice=('resume' if a.resume_blend else (a.local_physics or 'ask')) if physical else 'static'
+            if choice=='ask' and sys.stdin.isatty():
+                try:choice=parse_choice(input(QUESTION+' [1/2/3] '))
+                except EOFError:pass
+            if choice=='ask':
+                report.update(stage='AWAIT_CHOICE',build_status='WAIT_USER',question=QUESTION,choices=['yes','no','static'])
+                doc.update(status='AWAIT_CHOICE');repair.write(out,doc);dump(out/'pipeline_report.json',report)
+                print(QUESTION);return 4
+            report['local_physics']=doc['local_physics']=choice
+            report['choice']=doc['choice']={'yes':1,'no':2,'static':3,'resume':'resume'}[choice]
+            if choice=='static':
+                must(not a.require_physics and cfg['physics']['require_physics'] not in (True,'true') and a.physics_parts is None and a.chain_backend=='auto','无物理成品不能同时强制物理、指定物理部位或链后端')
+                physical=False;mode='stable';cfg['physics']=dict(DEFAULTS['physics']);rg['mode']='stable'
+            else:
+                report['stage']='PHYSICS';rg['mode']='template';cfg['physics']['require_physics']='true'
+                report['limitations'][0]='按可验证的源蒙皮拆分模板物理；未转换 PMX 刚体/关节，未验证实机碰撞和摆动'
+                import physics50 as phy
+                required=phy.request('auto' if a.physics_parts is None else a.physics_parts)
+                report['chain_backend']=doc['chain_backend']={}
+                assets,chains=phy.load(ref,template,a.chain_backend,report['chain_backend'])
+                if report['chain_backend'].get('fallback'):
+                    print('本地 RE Chain Editor 不可用，改用内置 CHAIN48 解析；仍为模板物理。',file=sys.stderr)
+            if physical and choice in ('no','resume'):
+                import manual50
+                report['stage']='BLENDER'
+                project=manual50.prepare(work,out,ref,data,pos,j,w,rg['flip'],digest,chains,required,a.resume_blend)
+                if choice=='no':
+                    doc.update(status='WAIT_BLEND');repair.write(out,doc)
+                    report.update(stage='WAIT_BLEND',build_status='WAIT_BLEND',handoff=project,limitations=['仅完成骨骼拟合，等待手绘回传；不是外观成品'])
+                    dump(out/'pipeline_report.json',report)
+                    print(json.dumps(dict(stage='WAIT_BLEND',publishable=False,result_dir=str(out),handoff=project,message='请按说明绘制局部权重，另存 .blend 后发回后即可继续转换。'),ensure_ascii=False));return 0
+                ctx=project;doc['returned_blend_sha256']=sha_file(a.resume_blend)
+                doc['physics']=dict(required=required,manual=ctx['plan'][0]['recognized'])
+                report['limitations'][0]='使用回传工程的手绘物理权重，未转换 Blender 模拟参数；未实机验证'
+            elif physical:
+                rows=json.loads((out/'bone_map.json').read_bytes())['bones']
+                trace=phy.candidates(data,rows);trace['xyz']=pos.astype('<f4')
+                plan=phy.build_plan(rows,trace['xyz'],ref,chains,required,trace,np.asarray(data['faces']).reshape(-1,3))
+                ctx=dict(trace=trace,plan=plan,chains=chains)
+                doc['physics']=dict(required=required,recognized=plan[0]['recognized'])
+                must(set(required)<=set(plan[0]['recognized']),'缺少指定的带权部位骨：'+str(sorted(set(required)-set(plan[0]['recognized']))))
+            data['_slot_flip']=bool(rg['flip']);data['_slot_audit']=doc['slot_plan']=report['slot_plan']={}
+            report['stage']='MATERIAL'; files,uv,slots,sr=surface.build(data,pmx,template,digest[:12],size); report['surface']=sr
+            doc['material_decisions']=sr['materials'];report['stage']='SEARCH'
+            blob,src,fi=repair.search(data,ref,pos,norm,j,w,rg,cfg,uv,slots,out,doc,ctx);files[MESH]=blob
+            if physical:files.update({MOD+k:v for k,v in assets.items()})
+            for n in AUX: files[MOD+n]=(template/n).read_bytes()
+            report['stage']='STAGE'; np.savez_compressed(stage/'source_map.npz',vertices=src,faces=fi)
+            resources={PREFIX+k:v for k,v in files.items()}
+            import bone_export
+            report['stage']='BONES'
+            import source_rig,shutil
+            built=V4Mesh(blob);bones=bone_export.export(stage,built,pmx.stem,digest)
+            mapping=work/'bone_map.json';shutil.copyfile(out/'bone_map.json',mapping)
+            source=source_rig.export(stage,data,mapping,built,digest)
+            extra=dict(platform=verify.PLATFORM,texture_layout=verify.LAYOUT,edition=verify.EDITION)
+            if physical:
+                report['stage']='PHYSICS';extra['template_physics']=phy.export(stage,built,ctx,digest)
+            dump(stage/'manifest.json',dict(files={k:sha_bytes(v) for k,v in resources.items()},slot='pl279',physics=mode,triangles=len(fi),vertices=len(src),source_vertices=len(pos),source_sha256=digest,source_map=sha_file(stage/'source_map.npz'),bones=bones,source_rig=source,**extra))
+            del built
+            pak_io.write_pak(stage/(name+'.pak'),resources.items())
+            with zipfile.ZipFile(stage/(name+'.zip'),'x',compression=zipfile.ZIP_DEFLATED,compresslevel=5) as z:
+                for key in sorted(resources): z.writestr(key,resources[key])
+            del resources,files,data,blob,uv,slots,src,fi; gc.collect()
+            report['stage']='VERIFY'; dest=out/'verification.json'
+            call=[sys.executable,'-B',str(HERE/'verify_output.py'),'--root',str(stage),'--template',str(template),'--json',str(dest),'--preview',str(out/'preview.png')]
+            if physical:call.extend(['--require-physics','--chain-backend',a.chain_backend])
+            proc=subprocess.run(call,timeout=600,capture_output=True,text=True)
+            must(dest.exists(),'独立验证未返回报告：'+proc.stderr[-800:]); result=json.loads(dest.read_text('utf8'))
+            report['gate']=result.get('gate',{}); must(proc.returncode==0 and result['ok'] and report['gate'].get('publishable'),result.get('error') or str(result.get('diagnostics',{}).get('failed',[])))
+            report['stage']='BUNDLE'; report['bones']=result['bones'];must(result['bones']['ok'],'骨骼验证失败')
+            if physical:
+                report['physics']=result['physics'];must(result['physics']['ok'] and set(required)<=set(result['physics']['active']),'指定物理部位未通过')
+            doc.update(status='VERIFIED',pak_sha256=result['pak_sha256']);repair.write(out,doc)
+            shutil.copyfile(out/'repair_report.json',stage/'repair_report.json')
+            report['repair']=dict(attempts=len(doc['attempts']),selected=doc['selected'])
+            if doc['attempts'][-1].get('regions'):
+                report['limitations'].append(doc['attempts'][-1]['regions']['warning'])
+            must(sha_file(out/'bone_map.json')==source['map_sha256'],'映射在验证后发生变化')
+            report['bundle']=bone_export.bundle(stage,name,out/'preview.png',dest,out/'bone_map.json')
+            report['stage']='PUBLISH'; candidate=out/'candidate'
+            for suffix in ['pak','zip']: must(sha_file(stage/(name+'.'+suffix))==result[suffix+'_sha256'],'复验后文件变化')
+            must(stage.parent==work and candidate.parent==out and not candidate.exists(),'目标目录冲突'); stage.rename(candidate)
+            report.update(ok=True,build_status='OFFLINE_CANDIDATE',publishable=True,installable_artifacts=['candidate/'+name+'.pak','candidate/'+name+'.zip'])
+    except Exception as e:
+        if 'gate' in report:report['gate'].update(ok=False,publishable=False)
+        report['error']=type(e).__name__+': '+str(e)
+        report['suggestion']=repair.advice(report['stage'],e)
+        doc.update(status='BLOCKED',stage=report['stage'],error=report['error'],suggestion=report['suggestion']);repair.write(out,doc)
+    dump(out/'pipeline_report.json',report)
+    print(json.dumps(dict(platform=verify.PLATFORM,ok=report['ok'],publishable=report['publishable'],stage=report['stage'],runtime=report['runtime'],result_dir=str(out),bundle=report.get('bundle') if report['ok'] else None,error=report.get('error')),ensure_ascii=False))
+    return 0 if report['ok'] else 3
+if __name__=='__main__': raise SystemExit(main())

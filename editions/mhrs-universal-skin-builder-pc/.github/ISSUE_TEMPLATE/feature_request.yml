@@ -1,0 +1,9 @@
+name: 功能建议 / Feature request
+description: Suggest a feature or a regression test.
+body:
+  - type: textarea
+    id: idea
+    attributes:
+      label: 使用场景、预期行为、验收条件 / Use case, behavior, acceptance criteria
+    validations:
+      required: true

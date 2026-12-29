@@ -1,0 +1,12 @@
+{
+  "shoulder_span": ["L_Arm_01", "R_Arm_01"],
+  "hip_span": ["L_Leg_00", "R_Leg_00"],
+  "left_upper_arm": ["L_Arm_01", "L_Arm_02"],
+  "left_forearm": ["L_Arm_02", "L_Arm_03"],
+  "right_upper_arm": ["R_Arm_01", "R_Arm_02"],
+  "right_forearm": ["R_Arm_02", "R_Arm_03"],
+  "left_thigh": ["L_Leg_00", "L_Leg_01"],
+  "left_shin": ["L_Leg_01", "L_Leg_02"],
+  "right_thigh": ["R_Leg_00", "R_Leg_01"],
+  "right_shin": ["R_Leg_01", "R_Leg_02"]
+}

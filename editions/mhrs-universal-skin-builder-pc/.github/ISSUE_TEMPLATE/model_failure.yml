@@ -1,0 +1,17 @@
+name: 模型转换失败 / Conversion failure
+description: Report a conversion, verification or runtime issue.
+body:
+  - type: dropdown
+    id: mode
+    attributes:
+      label: 制作方式 / Mode
+      options: ['1 - Physics', '2 - Blender', '3 - Static']
+    validations:
+      required: true
+  - type: textarea
+    id: evidence
+    attributes:
+      label: Stage, symptoms, synthetic reproduction / 阶段、现象、合成复现方法
+      description: 只贴审阅后的统计信息。请勿上传原模型、工程、原始报告或游戏文件。
+    validations:
+      required: true

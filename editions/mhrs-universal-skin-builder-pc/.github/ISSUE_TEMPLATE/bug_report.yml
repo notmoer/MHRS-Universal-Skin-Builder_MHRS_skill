@@ -1,0 +1,21 @@
+name: 缺陷报告 / Bug
+description: Report a reproducible program error without private assets.
+body:
+  - type: textarea
+    id: environment
+    attributes:
+      label: 版本与环境 / Versions
+      description: OS、Python、工具版本、选项编号。不要粘贴个人路径。
+    validations:
+      required: true
+  - type: textarea
+    id: steps
+    attributes:
+      label: 最小复现与预期 / Reproduction and expected result
+    validations:
+      required: true
+  - type: textarea
+    id: report
+    attributes:
+      label: 脱敏摘要 / Redacted summary
+      description: Only reviewed output of scripts/export_bug_report.py. No files or raw logs.

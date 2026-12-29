@@ -1,0 +1,12 @@
+{
+  "target":{"game":"MHRS","platform":"STM","gender":"female","slot":"pl279"},
+  "input":{"format":"auto","detect_main_model":true,"allow_external_paths":false},
+  "rig":{"mapping":"semantic_spatial","preserve_fingers":true,"weight_slots":8,"max_nonzero":6},
+  "fit":{"mode":"balanced","preserve_face":true,"width":1.0},
+  "relax":{"cut":1.15,"power":1.2,"iterations":18,"projection":6,"garment":"auto"},
+  "physics":{"mode":"stable","preserve_source_chains":false,"require_physics":false,"allow_silent_fallback":false},
+  "materials":{"detect_pbr":true,"unique_namespace":true,"prefer_explicit_references":true},
+  "quality":{"preset":"balanced","auto_lod":false,"auto_decimate":"if_needed"},
+  "validation":{"check_physics":true,"check_motion":true,"check_pak":true,"block_on_failure":true},
+  "output":{"pak":true,"zip":true,"preview":true,"report":true,"auto_install":false}
+}
