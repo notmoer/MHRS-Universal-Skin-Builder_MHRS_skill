@@ -107,7 +107,7 @@ def parse_choice(text):
             '不带物理骨骼':'static','无物理成品':'static','static':'static','stable':'static'}.get(text.strip().lower(),'ask')
 
 def main():
-    ap=argparse.ArgumentParser(description='5.3.0-rc.3—switch 高密度 PMX → MHRS NSW 女性 pl279：自动减面 / 静态 / 模板物理')
+    ap=argparse.ArgumentParser(description='5.3.0-rc.4—switch 高密度 PMX → MHRS NSW 女性 pl279：自动减面 / 静态 / 模板物理')
     ap.add_argument('--decimate',choices=('if_needed','never','always'),help='默认超过预算才减面')
     ap.add_argument('--vertex-budget',type=int,default=None)
     ap.add_argument('--choice',choices=['1','2','3'],help='选择一次直接执行：1 自动，2 手绘工程，3 静态')

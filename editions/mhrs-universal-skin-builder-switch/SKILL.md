@@ -1,10 +1,32 @@
 ---
 name: mhrs-universal-skin-builder-switch
-description: 仅制作 Nintendo Switch / NSW 手机移植版 外观。将完整人形 PMX 或带贴图 ZIP 转为 NSW 女性公会十字 pl279 外观。支持静态、自动局部物理和 Blender 手绘回传，离线验证，不安装。
+description: 仅制作 Nintendo Switch / NSW 手机移植版 外观。将完整人形 PMX 或带贴图 ZIP 转为 NSW 女性公会十字 pl279 外观。支持大腿穿模分析、裙摆动态补偿、发根重绑、静态、自动局部物理和 Blender 手绘回传，离线验证，不安装。
 ---
-# MHRS Universal Skin Builder 5.3.0-rc.3—switch
+# MHRS Universal Skin Builder 5.3.0-rc.4—switch
 
 只输出 Nintendo Switch / NSW 手机移植版，资源前缀 natives/NSW/，TEX.28 使用 BC7-GOB。用户需要另一个平台请使用对应技能，不得通过仅改名、替换目录来跨端。请核对 manifest.platform、verification.platform、贴图及 PAK 全路径哈希。
+
+## 大腿穿模与动态制作
+
+仅在明确请求动态制作或裙摆分析时走本节，不再要求选择普通外观模式。只要求处理单一部位时先确认范围，动态制作会同时调整发根和裙面。仅咨询时不构建。动态分支需要保持源面映射，不自动减面，密度超限请先优化并重新校准。
+
+- 裙摆分析：`python -B scripts/run_skirt.py --input model.pmx --mode source --out output/source01`。`chain` 检查实验链，`full` 另测交叉。`analysis_ok=true` 不放行成品；禁止替换模板链。详见[姿态](docs/POSE.md)、[链](docs/CHAIN48.md)。
+
+阅读[动态指南](docs/MOTION.md)。公开包不附游戏模板；用户需按[清单](docs/TEMPLATES.md)在 `template/` 备齐 NSW 十件。只读原始 PMX 与相对 PNG，不执行输入包内程序。在技能根运行，使用新输出目录，禁用 `-O`。失败即停：
+
+```sh
+python -B scripts/doctor.py --require physics
+python -B scripts/motion_doctor.py --input model.pmx
+python -B scripts/run_motion.py --input model.pmx --out output/motion01
+```
+
+默认只用于匹配 `motion/claude.json` 的原版 PMX。其他模型先做 source 分析、量取参数并另建 `Custom` 配置，后两条均加 `--profile custom.json`。不覆盖默认预设、不修改基线。动态入口只收解压的 PMX，不重复运行普通转换。
+
+必须退出 0，`motion_report.json` 为 `ok=true`、`COMPLETE`、`OFFLINE_PASS`，两轮构建及独立回读 `gate.publishable=true`、11 姿态全过，两张对照表各自无退化且总数下降，Lua 语法、模拟与恢复测试通过。仅此时交付同轮 `build2/candidate/delivery/` 外观、输出根的 `Claude279Motion.lua`、`preview.png` 和报告，标注 `runtime_verified=false`。失败说明阶段和原因，不交付中间结果。
+
+详见[技能工具](技能工具.md)和[使用技巧](使用技巧.md)。完成或阻断后结束，不继续运行普通转换。
+
+## 普通外观制作方式
 
 先识别用户的模型和选择。用户已指定制作方式时不用再问；否则让用户单选一次：1 自动局部物理成品，2 Blender 手绘工程，3 无局部物理成品。无答复则等待；不得用静态代替物理。回传本工具工程直接走回传分支。
 

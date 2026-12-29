@@ -12,7 +12,7 @@ ROOT=Path(__file__).resolve().parents[1]
 def collect(root):
     manifest=root/'tools/public-files.txt'
     entries=manifest.read_text(encoding='utf8').splitlines()
-    if not {'LICENSE','SKILL.md','README.md','tools/public-files.txt','VERSION'}<=set(entries):
+    if not {'scripts/run_motion.py','scripts/motion_doctor.py','motion/test.lua','motion/test_runtime.lua','motion/motion.in.lua','motion/prepare.py','motion/bake.py','motion/claude_expected.json','motion/claude.json','LICENSE','SKILL.md','README.md','tools/public-files.txt','VERSION'}<=set(entries):
         raise ValueError('incomplete public file list')
     files={}
     for name in entries:
@@ -24,7 +24,7 @@ def collect(root):
         if rel.parts[0]=='input' and name!='input/把含贴图的模型ZIP放这里.txt':raise ValueError('model excluded')
         if rel.parts[0]=='assets' and rel.parts[:2]!=('assets','bone_samples'):raise ValueError('asset excluded')
         if rel.parts[0] in {'output','candidate','dist','.git','references'}:raise ValueError('local data excluded')
-        if name not in {'LICENSE','VERSION','.gitignore','.gitattributes'} and rel.suffix not in {'.md','.sh','.cmd','.toml','.py','.json','.yml','.txt'}:
+        if name not in {'LICENSE','VERSION','.gitignore','.gitattributes'} and rel.suffix not in {'.lua','.md','.sh','.cmd','.toml','.py','.json','.yml','.txt'}:
             raise ValueError('not public text: '+name)
         data=file.read_bytes();text=data.decode('utf-8')
         if '\x00' in text or re.search(r'/(?:root|sdcard|storage/emulated/\d+|home/[^/\s]+)/|[A-Za-z]:[\\/]+Users[\\/]',text):
@@ -51,7 +51,7 @@ def main():
     a.out.mkdir(exist_ok=True,parents=True);lines=[]
     for kind in ('Source','Skill'):
         selected={k:v for k,v in files.items() if kind=='Source' or not k.startswith(('.github/','tests/','tools/'))}
-        path=a.out/('MHRS-pl279-'+kind+'-'+v+'.zip');archive(path,selected)
+        path=a.out/('MHRS-pl279-'+kind+'-'+v.replace('—','.')+'.zip');archive(path,selected)
         lines.append(hashlib.sha256(path.read_bytes()).hexdigest()+'  '+path.name)
     with (a.out/'SHA256SUMS.txt').open('x',encoding='utf8') as f:f.write('\n'.join(lines)+'\n')
     print('\n'.join(lines))

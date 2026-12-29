@@ -1,4 +1,4 @@
-**5.3.0-rc.3—switch | Nintendo Switch / NSW 手机移植版** — `natives/NSW/`, TEX.28 `BC7-GOB`. Use the matching game loader. Not tested in-game.
+**5.3.0-rc.4—switch | Nintendo Switch / NSW 手机移植版** — `natives/NSW/`, TEX.28 `BC7-GOB`. Use the matching game loader. Not tested in-game.
 
 # MHRS Universal Skin Builder
 
@@ -6,11 +6,7 @@
 
 Offline PMX outfit conversion for the female Guild Cross slot `pl279` in the NSW resource layout of Monster Hunter Rise: Sunbreak. This independent project is not affiliated with Capcom. No game installation, save editing or automatic uploads. The source distribution does not ship reference meshes. Provide the matching local template you are entitled to use. A reference mesh is not an input character.
 
-## RC3: Hidden decals obscuring the eyes
-
-Older builds could export hidden decals in front of the eyes, making them appear as background-colored holes in previews. RC3 filters faces with PMX material diffuse `alpha <= 0`, including initially hidden faces that a morph would reveal. It does not filter by texture pixel or modify the original PMX.
-
-Rebuild into a new output directory with the same options. In `pipeline_report.json`, `input.hidden_materials_removed` is an array of material names (`name`) and removed triangle counts (`faces`). `input.triangles` counts triangles after filtering and before decimation. If all faces are filtered out, processing stops at `INPUT`. Check the source material visibility.
+[Tools](技能工具.md) · [Practical tips](使用技巧.md) · [Motion and profile setup](docs/MOTION.md)
 
 ## Quick start
 

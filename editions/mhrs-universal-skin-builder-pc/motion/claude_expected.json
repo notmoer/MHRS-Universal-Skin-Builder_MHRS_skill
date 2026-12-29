@@ -1,0 +1,55 @@
+{
+  "locked": 5533,
+  "vertex_copies": 5549,
+  "poses": {
+    "idle": [
+      40,
+      25
+    ],
+    "arm_raise": [
+      40,
+      25
+    ],
+    "cross_arms": [
+      40,
+      25
+    ],
+    "bend": [
+      40,
+      25
+    ],
+    "turn": [
+      40,
+      25
+    ],
+    "squat": [
+      482,
+      472
+    ],
+    "run": [
+      674,
+      671
+    ],
+    "roll": [
+      198,
+      198
+    ],
+    "draw": [
+      40,
+      25
+    ],
+    "slash": [
+      317,
+      191
+    ],
+    "sheathe": [
+      40,
+      25
+    ]
+  },
+  "total": [
+    1951,
+    1707
+  ],
+  "runtime_verified": false
+}

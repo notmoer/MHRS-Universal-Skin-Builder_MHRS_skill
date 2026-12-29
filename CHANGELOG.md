@@ -1,5 +1,10 @@
 # CHANGELOG
 
+## 5.3.0-rc.4 — PC & Switch
+
+- 为女性公会十字 pl279 增加可选的裙面修形与腿部动态补偿，减少大腿穿模。使用 `scripts/run_motion.py`，普通外观制作流程不变。
+- Optional skirt fitting and leg-driven compensation reduce thigh clipping. Use `scripts/run_motion.py` with a calibrated profile. The standard build options remain available.
+
 ## 5.3.0-rc.3 — PC & Switch
 
 - 修复部分 PMX 隐藏贴花在预览中遮挡眼睛的问题。减面前过滤漫反射 `alpha <= 0` 的材质面，保留材质顺序，重算面索引与计数。

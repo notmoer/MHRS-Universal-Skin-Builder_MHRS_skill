@@ -10,3 +10,5 @@
 |游戏和模型|名称、商标、模型、贴图及模组归各自权利人。源码归档不含游戏模板二进制。Local 版的模板是单独素材，不以本项目 GPL 重新许可。|
 
 No blanket permission to redistribute user or game assets is granted by the software license. Verify the provenance of inherited code and reference data before public distribution.
+
+Motion uses external SciPy (BSD-3-Clause) and Lua 5.4 (MIT). Neither is bundled.

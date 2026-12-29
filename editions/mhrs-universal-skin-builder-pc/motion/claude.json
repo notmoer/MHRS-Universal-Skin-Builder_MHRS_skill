@@ -1,0 +1,7 @@
+{
+  "name":"Claude",
+  "source_sha256":"a9c10f9b730a70c2acbd7d2b9eb2f2f3af09642174f616abb2be2d63de6ca57d",
+  "fitted_sha256":"8d91bfaab7e1cbd7a5ba13d1401e5d217d238fc5fc7d6628264f630de6fa23fa",
+  "head":"頭", "scalp_y":19.45, "fade":1.35, "strand_length":6.5,
+  "side_fit":{"top":12.4,"width":2.1,"scale":0.11,"center_z":0.15,"waist":11.5,"hem":8.5,"unit":1.0}
+}

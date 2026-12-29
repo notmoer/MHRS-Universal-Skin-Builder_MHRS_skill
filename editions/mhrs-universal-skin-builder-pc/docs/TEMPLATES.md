@@ -31,3 +31,5 @@ python -B scripts/doctor.py --require manual
 ```
 
 无 `--require` 只要求 Python 依赖和核心导入正常。`manual` 检查 Blender 命令存在，不代表版本或工程已验证。`--json` 仅写新文件。不要公开模板、含绝对路径的登记清单、用户模型或输出。Local edition is intended for local use, not a GitHub release asset.
+
+Motion：`run_motion.py` 与 `motion_doctor.py` 使用 `template/`，也可将 `MHRS_PL279_TEMPLATE` 指向对应端模板绝对目录。`--template` 只适用于支持它的独立命令。插件可通过 `MHRS_CHAIN_PLUGIN` 指定本地插件绝对目录，不随包分发。
