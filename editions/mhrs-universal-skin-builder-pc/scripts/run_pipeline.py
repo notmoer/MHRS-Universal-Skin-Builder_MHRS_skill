@@ -98,7 +98,8 @@ def adapt(data,ref,cfg,out,overrides,report):
     return pos,norm,j,w,rg
 
 
-QUESTION='骨骼拟合完成，选择制作方式：1 自动物理成品；2 手绘 Blender 工程（等待回传）；3 无局部物理成品（直接打包）。'
+import build_choice as menu
+QUESTION=menu.QUESTION
 
 def parse_choice(text):
     return {'1':'yes','自动':'yes','是':'yes','y':'yes','yes':'yes',
@@ -107,13 +108,14 @@ def parse_choice(text):
             '不带物理骨骼':'static','无物理成品':'static','static':'static','stable':'static'}.get(text.strip().lower(),'ask')
 
 def main():
-    ap=argparse.ArgumentParser(description='5.3.0-rc.4—PC 高密度 PMX → MHRS STM 女性 pl279：自动减面 / 静态 / 模板物理')
+    ap=argparse.ArgumentParser(allow_abbrev=False,description='5.3.0-rc.6—PC 高密度 PMX → MHRS STM 女性 pl279：自动减面 / 静态 / 模板物理')
     ap.add_argument('--decimate',choices=('if_needed','never','always'),help='默认超过预算才减面')
     ap.add_argument('--vertex-budget',type=int,default=None)
+    ap.add_argument('--seam-action',choices=['repair','export'],help='接缝不足时按本次用户决定继续修复或导出当前版本')
     ap.add_argument('--choice',choices=['1','2','3'],help='选择一次直接执行：1 自动，2 手绘工程，3 静态')
     ap.add_argument('--triangle-budget',type=int,default=490000)
     ap.add_argument('--physics-parts',help='template 专用：auto 至少一个；或 hair,skirt,breast 子集，列出的每项都必须成功')
-    ap.add_argument('--local-physics',choices=['ask','yes','no','static'],help='拟合后询问、自动物理、手绘工程、无物理成品')
+    ap.add_argument('--local-physics',choices=['ask','yes','no','static'],help='制作前询问、自动物理、手绘工程、无物理成品')
     ap.add_argument('--resume-blend',type=Path,help='回传本技能导出的 .blend，与原 --input 搭配')
     ap.add_argument('--chain-backend',choices=('auto','plugin','builtin'),default='auto',help='自动链：默认本地插件优先；plugin 强制使用；builtin 仅内置')
     ap.add_argument('model',nargs='?'); ap.add_argument('--input'); ap.add_argument('--select'); ap.add_argument('--template'); ap.add_argument('--out'); ap.add_argument('--config'); ap.add_argument('--name',default='Pl279Skin')
@@ -125,9 +127,11 @@ def main():
     a=ap.parse_args(); report=dict(platform=verify.PLATFORM,edition=verify.EDITION,texture_layout=verify.LAYOUT,ok=False,build_status='BLOCKED',publishable=False,runtime='UNVERIFIED',stage='CONFIG',installable_artifacts=[])
     try:
         must(sum(arg.split('=',1)[0]=='--choice' for arg in sys.argv[1:])<=1,'一次只能选一个编号')
+        must(sum(i.split('=',1)[0]=='--local-physics' for i in sys.argv[1:])<=1,'制作方式不可重复')
         if a.choice:
             must(not a.local_physics and not a.resume_blend and a.physics in (None,'template'),'--choice 与其他选择互斥')
             a.local_physics=parse_choice(a.choice);a.physics='template'
+        must(sum(i.split('=',1)[0]=='--seam-action' for i in sys.argv[1:])<=1,'接缝选项不可重复')
         adaptive=a.vertex_budget is None
         if adaptive:a.vertex_budget=260000
         must(not(a.input and a.model),'只指定一个输入')
@@ -147,6 +151,18 @@ def main():
     import repair
     doc=dict(platform=verify.PLATFORM,mode=a.repair,budget=a.max_trials,attempts=[],status='DETECT',locked=[])
     try:
+        selected=menu.route(a)
+        if selected is None and a.physics not in ('native','hybrid'):
+            menu.wait(report);doc.update(status='AWAIT_CHOICE');repair.write(out,doc)
+            dump(out/'pipeline_report.json',report);return 4
+        if selected in menu.MODES:
+            must(a.physics in (None,'template') or (selected=='3' and a.physics=='stable'),'制作方式和物理配置冲突')
+            a.local_physics=parse_choice(selected)
+            if selected!='3' or a.physics!='stable':a.physics='template'
+        if selected=='resume' and not a.physics:a.physics='template'
+        must(not a.seam_action or (selected=='1' and a.repair=='auto'),'接缝选项只能用于自动制作物理骨骼')
+        report['choice']=doc['choice']=int(selected) if selected in menu.MODES else selected
+        report['leg_review']=dict(enabled=selected=='1' and a.repair=='auto',status='DISABLED')
         cfg=load_config(a.config,a.require_physics,a.physics,a.quality,a.fit,{k:getattr(a,k) for k in DEFAULTS['relax']}); report['config']=cfg
         manual=json.loads(Path(a.config).read_text('utf8')).get('relax',{}) if a.config else {}
         doc['locked']=[k for k in ('cut','power','iterations','projection') if k in manual or getattr(a,k) is not None]
@@ -194,17 +210,29 @@ def main():
                 report['limitations'].append('高密度模型已减面；成品点面映射对应简化网格，不是原始 PMX 索引')
             dump(out/'density_report.json',density);repair.write(out,doc)
             data['infer_roughness']=a.specular_roughness
+            data['_leg_auto']=report['leg_review']['enabled']
             report['stage']='RIG'; pos,norm,j,w,rg=adapt(data,ref,cfg,out,overrides,report)
-            choice=('resume' if a.resume_blend else (a.local_physics or 'ask')) if physical else 'static'
-            if choice=='ask' and sys.stdin.isatty():
-                try:choice=parse_choice(input(QUESTION+' [1/2/3] '))
-                except EOFError:pass
-            if choice=='ask':
-                report.update(stage='AWAIT_CHOICE',build_status='WAIT_USER',question=QUESTION,choices=['yes','no','static'])
-                doc.update(status='AWAIT_CHOICE');repair.write(out,doc);dump(out/'pipeline_report.json',report)
-                print(QUESTION);return 4
+            choice='resume' if a.resume_blend else a.local_physics
             report['local_physics']=doc['local_physics']=choice
-            report['choice']=doc['choice']={'yes':1,'no':2,'static':3,'resume':'resume'}[choice]
+            info=report['leg_review'];doc['leg_review']=info
+            if info['enabled'] and not menu.evaluate(data,rg,info,overrides):
+                decision=a.seam_action or menu.ask(menu.SEAM_QUESTION,menu.SEAMS)
+                info['decision']=decision
+                if decision=='repair':
+                    result=menu.continue_repair(data,ref,cfg,out,overrides,report,adapt)
+                    if result is not None:
+                        pos,norm,j,w,rg=result
+                        menu.evaluate(data,rg,info,overrides)
+                    if info['status']=='UNRESOLVED':
+                        decision=menu.ask(menu.SEAM_QUESTION,menu.SEAMS)
+                if info['status']=='UNRESOLVED':
+                    if decision!='export':
+                        menu.wait(report,'AWAIT_SEAM_CHOICE');doc.update(status=report['stage'])
+                        repair.write(out,doc);dump(out/'pipeline_report.json',report)
+                        dump(out/'diagnosis.json',menu.diagnosis(doc,report));return 4
+                    info.update(status='EXPORT_UNVERIFIED',decision='export')
+                    report['limitations'].append('按用户选择导出当前版本；双侧接缝未完整验证')
+                    name=name.removesuffix(verify.EDITION)+'_LegUnverified'+verify.EDITION
             if choice=='static':
                 must(not a.require_physics and cfg['physics']['require_physics'] not in (True,'true') and a.physics_parts is None and a.chain_backend=='auto','无物理成品不能同时强制物理、指定物理部位或链后端')
                 physical=False;mode='stable';cfg['physics']=dict(DEFAULTS['physics']);rg['mode']='stable'
@@ -234,6 +262,11 @@ def main():
                 trace=phy.candidates(data,rows);trace['xyz']=pos.astype('<f4')
                 plan=phy.build_plan(rows,trace['xyz'],ref,chains,required,trace,np.asarray(data['faces']).reshape(-1,3))
                 ctx=dict(trace=trace,plan=plan,chains=chains)
+                if info['enabled'] and info['status']=='PAIRED_PENDING_VERIFY' and (not required or 'skirt' in required):
+                    report['leg_collision']={}
+                    ctx.update(rows=rows,required=required,collision=report['leg_collision'])
+                else:
+                    report['leg_collision']=dict(status='SKIPPED_CURRENT' if info['status']=='EXPORT_UNVERIFIED' else 'DISABLED',applied=False)
                 doc['physics']=dict(required=required,recognized=plan[0]['recognized'])
                 must(set(required)<=set(plan[0]['recognized']),'缺少指定的带权部位骨：'+str(sorted(set(required)-set(plan[0]['recognized']))))
             data['_slot_flip']=bool(rg['flip']);data['_slot_audit']=doc['slot_plan']=report['slot_plan']={}
@@ -251,6 +284,8 @@ def main():
             mapping=work/'bone_map.json';shutil.copyfile(out/'bone_map.json',mapping)
             source=source_rig.export(stage,data,mapping,built,digest)
             extra=dict(platform=verify.PLATFORM,texture_layout=verify.LAYOUT,edition=verify.EDITION)
+            extra['leg_review']=info.copy()
+            if rg.get('leg_seams'):extra['leg_seams']=rg['leg_seams']
             if physical:
                 report['stage']='PHYSICS';extra['template_physics']=phy.export(stage,built,ctx,digest)
             dump(stage/'manifest.json',dict(files={k:sha_bytes(v) for k,v in resources.items()},slot='pl279',physics=mode,triangles=len(fi),vertices=len(src),source_vertices=len(pos),source_sha256=digest,source_map=sha_file(stage/'source_map.npz'),bones=bones,source_rig=source,**extra))
@@ -265,6 +300,9 @@ def main():
             proc=subprocess.run(call,timeout=600,capture_output=True,text=True)
             must(dest.exists(),'独立验证未返回报告：'+proc.stderr[-800:]); result=json.loads(dest.read_text('utf8'))
             report['gate']=result.get('gate',{}); must(proc.returncode==0 and result['ok'] and report['gate'].get('publishable'),result.get('error') or str(result.get('diagnostics',{}).get('failed',[])))
+            if info['status']=='PAIRED_PENDING_VERIFY':
+                must({k[0] for k,r in result['diagnostics']['leg_seams'].items() if r['ok']}=={'L','R'},'双侧接缝验证不完整')
+                info.update(status='OFFLINE_PASS',reason='双侧接缝独立回读通过')
             report['stage']='BUNDLE'; report['bones']=result['bones'];must(result['bones']['ok'],'骨骼验证失败')
             if physical:
                 report['physics']=result['physics'];must(result['physics']['ok'] and set(required)<=set(result['physics']['active']),'指定物理部位未通过')
@@ -285,6 +323,12 @@ def main():
         report['suggestion']=repair.advice(report['stage'],e)
         doc.update(status='BLOCKED',stage=report['stage'],error=report['error'],suggestion=report['suggestion']);repair.write(out,doc)
     dump(out/'pipeline_report.json',report)
-    print(json.dumps(dict(platform=verify.PLATFORM,ok=report['ok'],publishable=report['publishable'],stage=report['stage'],runtime=report['runtime'],result_dir=str(out),bundle=report.get('bundle') if report['ok'] else None,error=report.get('error')),ensure_ascii=False))
+    diagnosis=menu.diagnosis(doc,report)
+    if not report['ok']:
+        import check_reports
+        try:diagnosis['analysis']=check_reports.summary(out)[0]
+        except (ValueError,TypeError,KeyError,OSError) as exc:diagnosis['analysis_error']=str(exc)
+    dump(out/'diagnosis.json',diagnosis)
+    print(json.dumps(dict(leg_review=report.get('leg_review'),platform=verify.PLATFORM,ok=report['ok'],publishable=report['publishable'],stage=report['stage'],runtime=report['runtime'],result_dir=str(out),bundle=report.get('bundle') if report['ok'] else None,error=report.get('error')),ensure_ascii=False))
     return 0 if report['ok'] else 3
 if __name__=='__main__': raise SystemExit(main())

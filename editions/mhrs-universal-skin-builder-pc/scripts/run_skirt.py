@@ -24,11 +24,18 @@ def main():
     p.add_argument('--template');p.add_argument('--select');p.add_argument('--exclude',type=excluded,action='append',default=[])
     p.add_argument('--mode',choices=['source','chain','full'],default='full')
     p.add_argument('--export-pmx',action='store_true',help='只在点位差分复测通过后写新的 PMX，不带贴图')
-    a=p.parse_args();out=safe_out(a.out)
+    p.add_argument('--choice',choices=['1','2','3'])
+    a=p.parse_args()
+    if a.mode!='source':
+        import build_choice as menu
+        selected=a.choice or menu.ask(menu.QUESTION,menu.MODES)
+        if not selected:return menu.wait({})
+        if selected!='1':p.error('未执行双腿碰撞，请用普通制作入口选择手绘或静态')
+    out=safe_out(a.out)
     if out.exists():p.error('请指定全新的输出路径')
     if a.export_pmx and a.mode!='full':p.error('导出需要 full')
     out.mkdir(parents=True,exist_ok=False)
-    report=dict(version='5.3.0-rc.4',mode=a.mode,platform=PLATFORM,texture_layout=LAYOUT,slot='f/pl279',build_status='BLOCKED',
+    report=dict(version='5.3.0-rc.6',mode=a.mode,platform=PLATFORM,texture_layout=LAYOUT,slot='f/pl279',build_status='BLOCKED',
                 publishable=False,runtime_verified=False,analysis_ok=False,stage='INPUT',chain_simulated=False)
     try:
         with tempfile.TemporaryDirectory(dir=out) as td:

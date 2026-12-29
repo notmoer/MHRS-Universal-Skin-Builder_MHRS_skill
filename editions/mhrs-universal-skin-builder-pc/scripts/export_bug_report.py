@@ -7,7 +7,7 @@ import sys
 from check_reports import load
 
 STAGES = {'CONFIG','TEMPLATE','INPUT','DECIMATE','RIG','PHYSICS','MATERIAL','BLENDER',
-          'SEARCH','BUILD','VERIFY','PREVIEW','BUNDLE','PUBLISH','AWAIT_CHOICE','WAIT_BLEND'}
+          'SEARCH','BUILD','VERIFY','PREVIEW','BUNDLE','PUBLISH','AWAIT_CHOICE','AWAIT_SEAM_CHOICE','WAIT_BLEND'}
 
 
 def summarize(root):

@@ -33,13 +33,14 @@ def summary(root):
     stage = p.get('stage', 'NO_FINAL_REPORT')
     result = dict(stage=stage, verdict='INCOMPLETE', issues=[], attempts=[],
                   note='报告分诊，不代替解包回读或实机验证。')
+    if 'leg_review' in p:result['leg_review']=p['leg_review']
     issues = result['issues']
     def add(code, action, **evidence):
         issues.append(dict(code=code, action=action, evidence=evidence))
     if not p:
         add('REPORT_MISSING', '确认传入的是构建输出根目录，而非交付 ZIP；检查构建是否中断。')
         return result, 2
-    if stage in ('AWAIT_CHOICE','WAIT_BLEND'):
+    if stage in ('AWAIT_CHOICE','AWAIT_SEAM_CHOICE','WAIT_BLEND'):
         if p.get('publishable') or (root/'candidate').exists():
             add('WAIT_CONFLICT','等待阶段却有成品标记或旧目录，隔离旧输出。')
             return result, 2
@@ -48,7 +49,7 @@ def summary(root):
             if not file.is_file() or file.is_symlink() or digest(file)!=p.get('handoff',{}).get('sha256'):
                 add('HANDOFF_MISMATCH','原始交付工程缺失或已改变；检查是否覆盖了原件。')
                 return result,2
-        result.update(verdict='WAIT',next='选 1/2/3' if stage=='AWAIT_CHOICE' else '等待另存的手绘工程')
+        result.update(verdict='WAIT',next=p.get('question') or ('选 1/2/3' if stage=='AWAIT_CHOICE' else '等待另存的手绘工程'))
         return result,4
     trials=r.get('attempts',[])
     for t in trials:

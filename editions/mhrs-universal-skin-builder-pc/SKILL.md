@@ -1,14 +1,43 @@
 ---
 name: mhrs-universal-skin-builder-pc
-description: 仅制作 PC / Steam 外观。将完整人形 PMX 或带贴图 ZIP 转为 STM 女性公会十字 pl279 外观。支持大腿穿模分析、裙摆动态补偿、发根重绑、静态、自动局部物理和 Blender 手绘回传，离线验证，不安装。
+description: 仅制作 PC / Steam 外观。将完整人形 PMX 或带贴图 ZIP 转为 STM 女性公会十字 pl279 外观。支持自动诊断并修复大腿与袜口绑定断层、大腿穿模分析、裙摆动态补偿、发根重绑、静态、自动局部物理和 Blender 手绘回传，离线验证，不安装。
 ---
-# MHRS Universal Skin Builder 5.3.0-rc.4—PC
+# MHRS Universal Skin Builder 5.3.0-rc.6—PC
 
 只输出 PC / Steam，资源前缀 natives/STM/，TEX.28 使用 BC7-linear。用户需要另一个平台请使用对应技能，不得通过仅改名、替换目录来跨端。请核对 manifest.platform、verification.platform、贴图及 PAK 全路径哈希。
 
+## 每次新制作必须先让用户选择
+
+先展示下列三个单选项，等待本次回答。支持交互选择器的 AI 使用原生按钮；否则在对话里列出编号。不要沿用上次选择、把沉默当同意、根据模型或旧配置代选。示例命令不是授权。仅咨询、只读分析和同一任务内的复验不重复询问。手绘回传沿用该工程的手绘方式。
+
+1. **自动制作物理骨骼**：包含双腿接缝检查、符合条件的错绑修复、裙腿相交检测与安全修形。没有有效映射不猜绑；不是通用刚体求解器。
+2. **Blender 手绘物理骨骼**：生成手绘工程，等待回传；不执行自动双腿碰撞修复。
+3. **静态外观**：仅保留人体动作及基础蒙皮，跳过双腿碰撞专项、局部物理和 Motion。
+
+未选择时立即停止。用户选定后才将数字传入 `--choice`。无交互终端返回 `AWAIT_CHOICE` 和退出码 4；这不是错误，AI 不能替用户重试。`--physics template` 本身不代表用户已选 1。每个新模型独立选择，不能把本次选择写成默认值。
+
+## 没有可靠接缝时，再给两个选项
+
+仅在自动模式出现 `AWAIT_SEAM_CHOICE` 时，先展示 `leg_review.reason` 和已命中侧别，再向用户提问：**未找到可靠的双侧接缝，继续修复还是导出当前版本？**
+
+1. **继续修复** → 保留这次原始输入、模式和参数，在全新输出目录追加 `--seam-action repair`。扩展袜类名称识别，复查闭环、侧别与骨骼支撑。仍无证据时再次询问；不要重复无变化的命令。根据诊断请用户补充原模型、材质名或明确映射。
+2. **导出当前版本** → 仅用户明确选择后，在全新输出目录追加 `--seam-action export`。保留当前可用结果，缺乏证据时不再推裙或猜绑。必须通过基础检查、物理要求与 11 姿态；不能绕过实际检测失败。导出包有 `LegUnverified` 标记，说明“接缝未完整验证”。
+
+二次选项与制作方式是不同问题。未回答二次问题时停止，不创建成品。非交互环境保留第一次报告，用新目录重跑；禁止预先设置默认导出。普通入口看到 `leg_review.status=OFFLINE_PASS` 后再核对 `check_legs.py --both`。`leg_collision` 单独记录碰撞结果，`NO_PAIR` 不是零穿模。特殊动态预设使用 Motion 命令时也只能在选择 1 后执行，子构建的等待问题由外层转交；两轮视为同一制作。
+
+## 每次异常先查原因再修复
+
+1. 区分等待、真实错误和检查未覆盖。普通制作查看 `pipeline_report.json`、`diagnosis.json`（如有）和 `repair_report.json`；运行 `python -B scripts/check_reports.py 输出目录`。动态制作查看 `motion_report.json` 的失败步骤和对应日志。
+2. 先复现最早失败环节，记录证据。模板和平台不符先配套；贴图路径缺失先核对源包；骨名丢失查映射和父链；形变超限查最差边、材质、动作；断层查双侧配对，裙腿相交查逐姿态统计。不要把不同问题混为一类。
+3. 在用户选定的方式内修复。能确定的只修改副本问题点；遇到多解或缺少资源时请求最少必要材料。自动搜索最多 6 次，从同一基线试算；拒绝重写原模型、无依据整片绑腰、强套其他模型预设、静默降级或放宽验证。
+4. 新目录重跑并独立回读，汇报“原因、采取的修复、前后证据、剩余问题”。普通导出也要检查 `exit 0`、`PUBLISH`、`ok=true`、`gate.publishable=true`、11 姿态、关节探针、指定物理部位及文件哈希。未通过只给诊断；离线通过不代表实机通过。
+
+
+故障分流与具体命令见 [AI 自动修复](docs/AI_REPAIR.md)。
+
 ## 大腿穿模与动态制作
 
-仅在明确请求动态制作或裙摆分析时走本节，不再要求选择普通外观模式。只要求处理单一部位时先确认范围，动态制作会同时调整发根和裙面。仅咨询时不构建。动态分支需要保持源面映射，不自动减面，密度超限请先优化并重新校准。
+仅在本次选择 1 且需要校准后的动态制作或裙摆专项时走本节。普通模式 1 已自动检查接缝，具备双侧配对和可识别裙腿面时会试算局部修形；不额外生成运行时 Lua。只要求处理单一部位时先确认范围，动态制作会同时调整发根和裙面。仅咨询时不构建。动态分支需要保持源面映射，不自动减面，密度超限请先优化并重新校准。
 
 - 裙摆分析：`python -B scripts/run_skirt.py --input model.pmx --mode source --out output/source01`。`chain` 检查实验链，`full` 另测交叉。`analysis_ok=true` 不放行成品；禁止替换模板链。参见[姿态](docs/POSE.md)和[链](docs/CHAIN48.md)。
 
@@ -17,7 +46,7 @@ description: 仅制作 PC / Steam 外观。将完整人形 PMX 或带贴图 ZIP 
 ```sh
 python -B scripts/doctor.py --require physics
 python -B scripts/motion_doctor.py --input model.pmx
-python -B scripts/run_motion.py --input model.pmx --out output/motion01
+python -B scripts/run_motion.py --choice 1 --input model.pmx --out output/motion01
 ```
 
 默认只用于匹配 `motion/claude.json` 的原版 PMX。其他模型先做 source 分析、量取参数并建 `Custom` 配置，后两条命令均加 `--profile custom.json`。不得只改指纹或覆盖基线。动态入口只收解压的 PMX，不另跑常规转换。
@@ -28,7 +57,7 @@ python -B scripts/run_motion.py --input model.pmx --out output/motion01
 
 ## 普通外观制作方式
 
-先识别用户的模型和选择。用户已指定制作方式时不用再问；否则让用户单选一次：1 自动局部物理成品，2 Blender 手绘工程，3 无局部物理成品。无答复则等待；不得用静态代替物理。回传本工具工程直接走回传分支。
+按开头的本次选择运行。手绘回传是同一任务的延续，不触发腿部自动修复。
 
 ## 隐藏材质检查
 - 输入阶段自动过滤 PMX 漫反射 `alpha <= 0` 的材质面，避免隐藏贴花挡住眼睛。无需额外开关，不修改源文件，也不要按贴图透明像素删除其他面。

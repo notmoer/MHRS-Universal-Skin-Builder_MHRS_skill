@@ -81,6 +81,8 @@ def search(data,ref,pos,norm,j,w,rg,cfg,uv,slots,out,doc,ctx=None):
     if mode=='on' and not extra.any():raise ValueError('没有可识别的衣装材质')
     sk=diagnose._Rig(ref);reference=diagnose._Scene([ref],sk)
     presets=[('ordinary',None,args)] if mode!='on' else [('forced_garment',extra,args)]
+    if rg.get('leg_seams') and not doc['locked'] and mode=='auto' and doc['mode']=='auto':
+        presets.insert(0,('cuff_focus',extra,dict(cut=1.35,power=2.0,iterations=24,projection=8)))
     if doc.get('density',{}).get('applied') and mode!='off' and simple.any() and doc['mode']=='auto':
         presets=[('density_panel',extra,dict(args,dense=.92)),('density_tight',extra,dict(args,dense=.98))]+presets
     tried=set();active=extra if mode=='on' else None;expanded=(mode=='on');tuned=False;regional=False
@@ -102,6 +104,9 @@ def search(data,ref,pos,norm,j,w,rg,cfg,uv,slots,out,doc,ctx=None):
         try:
             if region_info:trial['regions']=region_info
             jj,ww=relax.improve(pos,data['faces'],seedj,seedw,ref,stats,materials=mat,normals=norm,cloth=mask,hosiery=hose if mask is not None and not region_info else None,**params)
+            if rg.get('leg_seams'):
+                import leg_guard
+                leg_guard.lock(data,jj,ww,ref)
             if 'dense' in params:trial['panel_fix']={k:v for k,v in stats.items() if k.startswith('dense_')}
             if ctx is not None:
                 import physics50
@@ -116,6 +121,15 @@ def search(data,ref,pos,norm,j,w,rg,cfg,uv,slots,out,doc,ctx=None):
         except ValueError as exc:
             trial['error']=str(exc);write(out,doc);raise
         if trial['ok']:
+            if ctx is not None and ctx.get('collision') is not None:
+                import leg_collision
+                collision=ctx['collision']
+                try:
+                    blob,src,fi=leg_collision.adjust(data,ref,pos,norm,jj,ww,uv,slots,rg['flip'],
+                                                    (blob,src,fi),collision,ctx)
+                except ValueError as exc:
+                    collision.update(status='REVIEW_REQUIRED',reason=str(exc),applied=False)
+                trial['leg_collision']=collision
             rg.update(stats);rg['garment_materials']=[data['materials'][i]['name'] for i in garment_ids]
             doc.update(selected=label,attempt_count=len(doc['attempts']),status='PREFLIGHT_PASS');write(out,doc)
             return blob,src,fi

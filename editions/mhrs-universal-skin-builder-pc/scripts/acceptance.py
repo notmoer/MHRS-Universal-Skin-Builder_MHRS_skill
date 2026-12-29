@@ -33,7 +33,7 @@ def main():
     r=subprocess.run(cmd+['--out',str(td/'dynamic'),'--require-physics','--physics','hybrid'],capture_output=True,text=True)
     chk('dynamic_not_silently_downgraded',r.returncode==3 and not (td/'dynamic/candidate').exists())
     if a.all:
-        r=subprocess.run(cmd+['--out',str(td/'stable')],capture_output=True,text=True)
+        r=subprocess.run(cmd+['--choice','3','--out',str(td/'stable')],capture_output=True,text=True)
         chk('pmx_pipeline',r.returncode==0 and (td/'stable/candidate/Pl279Skin—PC.pak').is_file(),r.stdout[-800:])
         r=subprocess.run([sys.executable,'-B',str(HERE/'verify_output.py'),'--template',a.template,'--root',str(td/'stable')],capture_output=True,text=True)
         chk('readback',r.returncode==0,r.stdout[-800:])

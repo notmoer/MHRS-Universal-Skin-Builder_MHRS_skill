@@ -1,4 +1,6 @@
-**5.3.0-rc.4—switch | Nintendo Switch / NSW 手机移植版** — `natives/NSW/`, TEX.28 `BC7-GOB`. Use the matching game loader. Not tested in-game.
+**5.3.0-rc.6—switch | Nintendo Switch / NSW 手机移植版** — `natives/NSW/`, TEX.28 `BC7-GOB`. Use the matching game loader. Not tested in-game.
+
+[AI leg repair and verification](docs/AI_REPAIR.md) · `python -B scripts/check_legs.py output/leg01 --both`
 
 # MHRS Universal Skin Builder
 
@@ -7,6 +9,8 @@
 Offline PMX outfit conversion for the female Guild Cross slot `pl279` in the NSW resource layout of Monster Hunter Rise: Sunbreak. This independent project is not affiliated with Capcom. No game installation, save editing or automatic uploads. The source distribution does not ship reference meshes. Provide the matching local template you are entitled to use. A reference mesh is not an input character.
 
 [Tools](技能工具.md) · [Practical tips](使用技巧.md) · [Motion and profile setup](docs/MOTION.md)
+
+Choose a mode for every new build: 1 automatic physics with leg and skirt checks, 2 Blender painting, or 3 static. No selection means no build. Only mode 1 runs automatic leg repair. When bilateral seam evidence is missing, choose **Continue repair** or **Export current version**. Export still requires all ordinary checks and carries an unverified seam label.
 
 ## Quick start
 

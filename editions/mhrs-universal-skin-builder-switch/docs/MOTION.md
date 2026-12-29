@@ -1,6 +1,8 @@
-# MHRS Universal Skin Builder v5.3.0-rc.4 · NSW 动态制作与定制
+# MHRS Universal Skin Builder v5.3.0-rc.6 · NSW 动态制作与定制
 
 [返回首页](../README.md) · [模板](TEMPLATES.md) · [姿态](POSE.md) · [实验链](CHAIN48.md)
+
+仅在用户本次选择 1 后使用。退出 4 先按提示询问，不自动导出。两轮子构建共用同一任务的接缝决定，参见 [接缝处理](AI_REPAIR.md)。
 
 ## 从原始模型开始
 
@@ -9,7 +11,7 @@
 ```sh
 python -B scripts/doctor.py --require physics
 python -B scripts/motion_doctor.py --input model.pmx
-python -B scripts/run_motion.py --input model.pmx --out output/motion01
+python -B scripts/run_motion.py --choice 1 --input model.pmx --out output/motion01
 ```
 
 `motion_doctor.py` 不制作成品。检查 `ready=true` 且退出码为 0 再开工。若返回 2，逐项处理 `blocked`；插件复核失败时检查 `MHRS_CHAIN_PLUGIN` 与模板。预检可追加 `--out output/motion01` 检查路径，不会创建目录。不要把输出放在 `textures/` 或 `PBR/` 中。
@@ -30,7 +32,7 @@ python -B scripts/run_motion.py --input model.pmx --out output/motion01
 ```sh
 python -B scripts/doctor.py --require physics
 python -B scripts/motion_doctor.py --input model.pmx --profile custom.json
-python -B scripts/run_motion.py --input model.pmx --profile custom.json --out output/custom01
+python -B scripts/run_motion.py --choice 1 --input model.pmx --profile custom.json --out output/custom01
 ```
 
 ## 两轮外观，一份动态脚本

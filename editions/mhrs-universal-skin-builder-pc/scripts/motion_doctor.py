@@ -13,7 +13,7 @@ import verify_output as v
 def inspect(src, profile=None, out=None):
     check = doctor.inspect()
     errors = list(check['blocked'])
-    result = dict(version='5.3.0-rc.4', platform=v.PLATFORM, texture_layout=v.LAYOUT,
+    result = dict(version='5.3.0-rc.6', platform=v.PLATFORM, texture_layout=v.LAYOUT,
                   blocked=errors, runtime_verified=False, tools={}, ready=False)
     if not __debug__:
         errors.append('禁止关闭 Python 断言')
@@ -96,6 +96,8 @@ def main():
     parser.add_argument('--input', type=Path, required=True)
     parser.add_argument('--profile', type=Path)
     parser.add_argument('--out', type=Path, help='仅检查路径，不创建目录')
+    parser.add_argument('--choice',choices=['1','2','3'])
+    parser.add_argument('--seam-action',choices=['repair','export'])
     args = parser.parse_args()
     report = inspect(args.input, args.profile, args.out)
     print(json.dumps(report, ensure_ascii=False, indent=2))

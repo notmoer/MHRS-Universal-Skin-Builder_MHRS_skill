@@ -1,5 +1,11 @@
 # CHANGELOG
 
+## 5.3.0-rc.6 — PC & Switch
+
+- 每次新制作先选模式。仅自动物理启用双腿专项修复；接缝不完整时可继续诊断或导出带标记的当前版本。新增失败阶段、修复尝试与验证记录。
+- 包含 RC5 的跨材质袜口配对与双侧支撑修复。独立回读增加分腿站姿；裙面修形需逐姿态不恶化并保留蒙皮。
+- Every build asks for a mode. Only automatic physics runs the leg checks. Unresolved seams offer retry or labeled export. Includes RC5 cuff alignment, independent stance checks and guarded skirt correction.
+
 ## 5.3.0-rc.4 — PC & Switch
 
 - 为女性公会十字 pl279 增加可选的裙面修形与腿部动态补偿，减少大腿穿模。使用 `scripts/run_motion.py`，普通外观制作流程不变。

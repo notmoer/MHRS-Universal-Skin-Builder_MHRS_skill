@@ -119,6 +119,8 @@ def _map(bones, palette, overrides=None, audit=None):
     required = ['Waist_00', 'Head_00', 'Spine_00'] + [s+'_'+part+'_%02d'%i
                 for s in 'LR' for part, start in [('Arm', 1), ('Leg', 0)] for i in range(start, start+3)]
     missing = sorted(set(required)-anchors.keys())
+    import leg_guard
+    leg_guard.helpers(bones,anchors,targets,matches)
     counts = Counter()
     for i in _order(parents):
         if targets[i]:
@@ -374,8 +376,15 @@ def convert(data, mesh,fit=None,overrides=None,audit=None):
     matrices = _fit(src,dst,report,fit.get('mode','balanced'),fit.get('width',1.))
     names = [n for n in dst if n in matrices]
     weights, conflict = _weights(data['weights'],targets,names,src,xyz,report)
+    data.pop('_cuff_lock',None)
+    if not overrides and data.get('_leg_auto',False):
+        import leg_guard
+        paired=bool(audit and any(row['match']=='paired_hip_helper' for row in audit['bones']))
+        leg_guard.align(data,xyz,faces,weights,names,src,report,paired)
     import seams
     weights = _smooth(weights,xyz,faces,names,src,conflict,report,seams.material_ids(data),normal)
+    for points,bone in data.get('_cuff_lock',[]):
+        weights[points]=0;weights[points,names.index(bone)]=1
     palette = {mesh.bone_names[i]:j for j,i in enumerate(mesh.skin_to_full)}
     idx,j,w = _pack(weights,[palette[n] for n in names])
     # Bake the same quantised weights used by the final engine. Normal matrices

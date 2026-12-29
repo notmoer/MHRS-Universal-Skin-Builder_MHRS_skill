@@ -23,6 +23,7 @@ assets/bone_samples/f_wst279.example.json
 assets/bone_samples/measurements.json
 build.cmd
 config/default.json
+docs/AI_REPAIR.md
 docs/CHAIN48.md
 docs/MAINTAINERS.md
 docs/MOTION.md
@@ -45,6 +46,8 @@ scripts/audit_legacy.py
 scripts/blend_worker.py
 scripts/bone_export.py
 scripts/chain50.py
+scripts/build_choice.py
+scripts/check_legs.py
 scripts/check_reports.py
 scripts/core/__init__.py
 scripts/core/archive.py
@@ -62,6 +65,8 @@ scripts/garment.py
 scripts/geometry.py
 scripts/import_template.py
 scripts/inspect_input.py
+scripts/leg_collision.py
+scripts/leg_guard.py
 scripts/local_chain.py
 scripts/manual50.py
 scripts/mesh_v4.py
@@ -94,6 +99,7 @@ tests/test_aliases42.py
 tests/test_bones45.py
 tests/test_chain50.py
 tests/test_choice51.py
+tests/test_choice56.py
 tests/test_dense44.py
 tests/test_density51.py
 tests/test_diagnose.py
@@ -101,6 +107,7 @@ tests/test_edition.py
 tests/test_fit42.py
 tests/test_guards43.py
 tests/test_hidden_materials.py
+tests/test_leg_guard.py
 tests/test_local_chain.py
 tests/test_motion.py
 tests/test_motion_edition.py
@@ -116,6 +123,7 @@ tests/test_skirt_pose.py
 tests/test_slots51.py
 tests/test_surface.py
 tests/test_universal_core.py
+tools/next_version.py
 tools/package.py
 tools/public-files.txt
 一键制作.sh

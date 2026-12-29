@@ -56,19 +56,30 @@ def fit(src,root,profile):
     return info
 
 def main():
-    parser=argparse.ArgumentParser(description=__doc__);parser.add_argument('--input',type=P,required=True);parser.add_argument('--out',required=True);parser.add_argument('--profile',type=P,default=M/'claude.json');args=parser.parse_args()
+    parser=argparse.ArgumentParser(allow_abbrev=False,description=__doc__);parser.add_argument('--input',type=P,required=True);parser.add_argument('--out',required=True);parser.add_argument('--profile',type=P,default=M/'claude.json')
+    import build_choice as menu
+    parser.add_argument('--choice',choices=['1','2','3']);parser.add_argument('--seam-action',choices=['repair','export'])
+    args=parser.parse_args()
+    for flag in ('--choice','--seam-action'):
+        if sum(i.split('=',1)[0]==flag for i in sys.argv[1:])>1:parser.error('选择不可重复')
+    selected=args.choice or menu.ask(menu.QUESTION,menu.MODES)
+    if not selected:return menu.wait({})
+    if selected!='1':
+        if args.seam_action:parser.error('只有自动物理可以指定接缝操作')
+        return subprocess.call([sys.executable,'-B',str(S/'run_pipeline.py'),'--input',str(args.input),'--out',args.out,'--choice',selected])
     root=b.safe_out(args.out).resolve();src=args.input.resolve()
     if any(root.is_relative_to(src.parent/k) for k in ('textures','PBR')):parser.error('输出不能写入输入贴图目录')
     if root.exists() or not __debug__:parser.error('需全新目录且不能使用 -O')
-    root.mkdir(parents=True);report=dict(version='5.3.0-rc.4',platform=PLATFORM,texture_layout=LAYOUT,slot='f/pl279',ok=False,stage='INPUT',runtime_verified=False,build_status='BLOCKED')
+    root.mkdir(parents=True);report=dict(version='5.3.0-rc.6',platform=PLATFORM,texture_layout=LAYOUT,slot='f/pl279',ok=False,stage='INPUT',runtime_verified=False,build_status='BLOCKED')
     def step(label,program,*params):
         report['stage']=label;log=root/(label+'.log')
         with log.open('x') as out:
-            subprocess.run([sys.executable,'-B',str(program),*map(str,params)],cwd=root,env={**os.environ,'MHRS_PL279_TEMPLATE':str(template)},check=True,stdout=out,stderr=subprocess.STDOUT)
+            subprocess.run([sys.executable,'-B',str(program),*map(str,params)],cwd=root,env={**os.environ,'MHRS_PL279_TEMPLATE':str(template)},check=True,stdin=subprocess.DEVNULL,stdout=out,stderr=subprocess.STDOUT)
     def build(name,folder):
         p=root/name
-        step(name,S/'run_pipeline.py','--choice','1','--decimate','never','--physics-parts','hair,skirt,breast','--quality','high','--input',root/folder/'Claude.pmx','--out',p)
+        step(name,S/'run_pipeline.py','--choice','1',*(['--seam-action',args.seam_action] if args.seam_action else []),'--decimate','never','--physics-parts','hair,skirt,breast','--quality','high','--input',root/folder/'Claude.pmx','--out',p)
         r=read(p/'pipeline_report.json');v=read(p/'verification.json');cases=v['diagnostics']['poses']
+        report.setdefault('leg_reviews',{})[name]=r.get('leg_review',{})
         manifest=read(p/'candidate/manifest.json')
         must(manifest.get('platform')==PLATFORM and manifest.get('texture_layout')==LAYOUT,'外观平台或贴图布局不符')
         must(r['ok'] and v['gate']['publishable'] and set(cases)==set(diagnose.POSES) and all(t['ok'] for t in cases.values()),'原构建验证失败')
@@ -92,6 +103,13 @@ def main():
             must(audit['source_sha256']=='cc10a36a1f5b499958cfdef10a6287a0cbaf2dd10ad7718336d0e2d695d537e6' and audit['changed']==16491,'重绑结果漂移')
             must(report['lua_sha256']=='fe5613007ecf568cd2665c517a263ce8b91ea402094f1e27a78f73ec10ba6977','Lua 与 v2 不一致')
         report.update(ok=True,stage='COMPLETE',build_status='OFFLINE_PASS')
+    except subprocess.CalledProcessError as e:
+        child=root/report['stage']/'pipeline_report.json'
+        detail=read(child) if child.is_file() else {}
+        if e.returncode==4 and detail.get('stage')=='AWAIT_SEAM_CHOICE':
+            report.update(child=report['stage'],leg_review=detail.get('leg_review'))
+            menu.wait(report,'AWAIT_SEAM_CHOICE');b.dump(root/'motion_report.json',report);return 4
+        report.update(error=detail.get('error') or str(e),suggestion=detail.get('suggestion','核对失败步骤的日志'))
     except Exception as e:report['error']=str(e) or type(e).__name__
     b.dump(root/'motion_report.json',report);print(report['stage'],report.get('error','PASS'));return 0 if report['ok'] else 3
 

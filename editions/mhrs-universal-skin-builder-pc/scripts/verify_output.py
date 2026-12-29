@@ -127,6 +127,9 @@ def verify(root,template,preview,backend='auto'):
         physics=phy.verify(root,m,ref,chains,man)
         physics['chain_backend']=audit
     test=diagnose.check([m],ref,atlases,preview)
+    if 'leg_seams' in man:
+        import leg_guard
+        test['leg_seams']=leg_guard.check(m,m.source_vertices,man['leg_seams'])
     with Image.open(preview) as im: im.verify()
     anatomy=test.get('articulation',{})
     skin_ok=anatomy.get('ok') is True and len(anatomy.get('probes',{}))==4

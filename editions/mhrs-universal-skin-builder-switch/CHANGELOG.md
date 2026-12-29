@@ -1,5 +1,15 @@
 # CHANGELOG
 
+## 5.3.0-rc.6—switch
+
+- 每次新制作先选择。自动物理包含双腿接缝和裙腿检查；手绘、静态不启用专项。无可靠接缝时等待用户决定，新增原因诊断记录。
+- Ask before every build. Only automatic physics enables leg repair. Unresolved seams now offer retry or labeled export.
+
+## 5.3.0-rc.5—switch
+
+- 新增跨材质袜口闭环保护、成对髋辅助骨识别、11 姿态及分腿接缝复验、AI 排障入口。
+- Added split-cuff alignment, paired hip helper mapping and independent seam verification.
+
 ## 5.3.0-rc.4—switch
 
 - 为女性公会十字 pl279 增加可选的裙面修形与腿部动态补偿，减少大腿穿模。使用 `scripts/run_motion.py`，普通外观制作流程不变。
