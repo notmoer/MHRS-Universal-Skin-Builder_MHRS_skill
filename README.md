@@ -6,6 +6,14 @@
 
 ## 项目介绍 / Overview
 
+> **简单来说**，把带贴图的 PMX 模型和本项目的 Skill 压缩包一起交给 AI（如 DeepSeek）。在支持运行 Python 的环境里，准备好对应平台的模板后，AI 就能按 Skill 里的步骤自动制作外观。
+>
+> 如果遇到模型、贴图等问题，请在 [GitHub Issues](https://github.com/notmoer/MHRS-Universal-Skin-Builder_MHRS_skill/issues) 反馈，也可以联系 **1087819529** 或加入游戏交流群 **1104015645**。
+>
+> **In short**, give an AI assistant such as DeepSeek your PMX model, its textures and the Skill ZIP. With a Python environment and the matching platform templates, the assistant can follow the Skill instructions to build the outfit automatically.
+>
+> For model or texture issues, please report them on [GitHub Issues](https://github.com/notmoer/MHRS-Universal-Skin-Builder_MHRS_skill/issues), contact **1087819529**, or join the game discussion group **1104015645**.
+
 把带贴图的人形 PMX 转换为《怪物猎人崛起：曙光》女性公会十字 `pl279` 外观候选。支持命令行和 AI 技能，离线制作，不自动安装或修改游戏文件。
 
 The command line and AI skill both convert a rigged, textured humanoid PMX into an outfit for the female Guild Cross slot (`pl279`) in Monster Hunter Rise: Sunbreak. Conversion runs offline and leaves the game files untouched.
