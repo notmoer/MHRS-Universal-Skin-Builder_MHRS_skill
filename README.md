@@ -2,7 +2,7 @@
 
 [English](README_EN.md) · 简体中文
 
-**v5.3.0-rc.2 · PC / Steam 与 Switch / NSW**
+**v5.3.0-rc.3 · PC / Steam 与 Switch / NSW**
 
 ## 项目介绍 / Overview
 
@@ -30,6 +30,24 @@ Offline PMX outfit builder for the female Guild Cross slot. Choose the edition f
 两端的贴图排列和资源路径不同，不能只改名混用。公开版不含游戏模板、人物模型或贴图。请自备有权使用的兼容模板，参见 [PC 模板](editions/mhrs-universal-skin-builder-pc/docs/TEMPLATES.md) / [NSW 模板](editions/mhrs-universal-skin-builder-switch/docs/TEMPLATES.md)。
 
 Renaming files cannot convert between the two texture layouts. Public downloads contain the tool, not a ready-to-install outfit. Supply your own model, textures and compatible templates that you have permission to use: [PC inventory](editions/mhrs-universal-skin-builder-pc/docs/TEMPLATES.md) · [Switch inventory](editions/mhrs-universal-skin-builder-switch/docs/TEMPLATES.md).
+
+## 本次更新 / What’s new in v5.3.0-rc.3
+
+**眼睛在预览里像两个黑洞？** 有些 PMX 在眼睛前放置了默认隐藏的表情或腮红贴花。旧版仍会导出这些面，预览时它们可能挡住眼睛，显示出背景色。眼睛贴图本身可能是完好的。
+
+**Why did the eyes look like holes?** Some PMX models place hidden expression or blush decals in front of the eyes. Older builds exported these faces, which could obscure the eyes and show the preview background even when the eye textures were intact.
+
+PC 和 Switch 版现在都会在减面前过滤 **PMX 材质漫反射 `alpha <= 0`** 的面，重算面索引和计数，不改原文件。判断依据是材质参数，不是贴图像素。如果某个材质初始 `alpha = 0`，即使切换表情后本应显示，也会被过滤。
+
+Before decimation, both editions now exclude faces with **PMX material diffuse `alpha <= 0`** and rebuild the face ranges and counts in memory. This uses material alpha, not texture pixels. It also excludes initially hidden materials that a morph would reveal.
+
+**如何复查 / How to check** — 使用原 PMX 和新输出目录重新制作，无需新增参数。查看 `pipeline_report.json` 的 `input.hidden_materials_removed` 数组：每项的 `name` 是材质名，`faces` 是移除的三角面数。`input.triangles` 为过滤后、减面前的三角面数。若没有剩余面，流程会在 `INPUT` 阶段停止；请核对源材质的可见性。
+
+Rebuild from the original PMX into a fresh output directory. No new flag is needed. In `pipeline_report.json`, each entry in `input.hidden_materials_removed` lists the material `name` and removed triangle count (`faces`). `input.triangles` counts the triangles left before decimation. If none remain, the build stops at `INPUT`. Check the source material visibility.
+
+透明并不等于不参与深度测试。旧版预览选中了离镜头更近的贴花，再把近乎透明的颜色与背景混合，后方的眼睛就无法显示。此前 Switch 的三个样本各过滤 4 个材质、286 个三角面（16,973 → 16,687），眼睛在预览中恢复显示。RC3 在双端用合成 PMX 复核了过滤逻辑，未做实机验证。
+
+The closer decal won the depth test, so the preview blended it with the background instead of showing the eye behind it. In three earlier Switch samples, excluding 286 triangles across four materials per model (16,973 → 16,687) restored the eyes in the previews. RC3 regression tests used synthetic PMX data on both editions. In-game behavior remains unverified.
 
 ## 快速开始
 
@@ -94,7 +112,7 @@ Check `pipeline_report.json` for `PUBLISH` and `publishable=true` before opening
 
 The builder adapts the rig, simplifies dense meshes, repairs skin weights by region, repacks texture atlases and checks the exported files. Offline checks do not establish in-game compatibility.
 
-## 当前版本局限 / Limitations in v5.3.0-rc.2
+## 当前版本局限 / Limitations in v5.3.0-rc.3
 
 - **槽位与格式 / Slot and format** — 仅支持女性公会十字 `pl279`。不直接导入 FBX、VRM 或普通 `.blend`；回传仅接受本工具导出的工程。<br>
   Only the female Guild Cross slot (`pl279`) is supported. FBX, VRM and arbitrary Blender files are not direct inputs. Only projects exported by this tool can be resumed.

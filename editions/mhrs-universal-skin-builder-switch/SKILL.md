@@ -2,11 +2,16 @@
 name: mhrs-universal-skin-builder-switch
 description: 仅制作 Nintendo Switch / NSW 手机移植版 外观。将完整人形 PMX 或带贴图 ZIP 转为 NSW 女性公会十字 pl279 外观。支持静态、自动局部物理和 Blender 手绘回传，离线验证，不安装。
 ---
-# MHRS Universal Skin Builder 5.3.0-rc.2—switch
+# MHRS Universal Skin Builder 5.3.0-rc.3—switch
 
 只输出 Nintendo Switch / NSW 手机移植版，资源前缀 natives/NSW/，TEX.28 使用 BC7-GOB。用户需要另一个平台请使用对应技能，不得通过仅改名、替换目录来跨端。请核对 manifest.platform、verification.platform、贴图及 PAK 全路径哈希。
 
 先识别用户的模型和选择。用户已指定制作方式时不用再问；否则让用户单选一次：1 自动局部物理成品，2 Blender 手绘工程，3 无局部物理成品。无答复则等待；不得用静态代替物理。回传本工具工程直接走回传分支。
+
+## 隐藏材质检查
+- 输入阶段自动过滤 PMX 漫反射 `alpha <= 0` 的材质面，避免隐藏贴花挡住眼睛。无需额外开关，不修改源文件，也不要按贴图透明像素删除其他面。
+- 检查 `pipeline_report.json` 中的 `input.hidden_materials_removed` 数组。若非空，说明每项的材质名 `name` 和移除三角面数 `faces`；`input.triangles` 是过滤后、减面前的三角面数。初始隐藏、依赖表情显示的材质也受影响。
+- 如果全部面被过滤，流程在 `INPUT` 阶段停止。提示检查源材质的漫反射 alpha，不交付空模型。预览通过不代表已实机验证。
 
 ## 准备
 - S 为本文件所在目录，M 为原 PMX、目录或含相对贴图的 ZIP，R 为全新的独立输出目录，均用绝对路径。不要把工具本身或模板当作 M，不执行模型包中的脚本。不要写入游戏、存档或已安装技能目录。仅离线处理，不自动安装、下载或上传。

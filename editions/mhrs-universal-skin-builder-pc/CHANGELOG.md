@@ -1,4 +1,10 @@
 # CHANGELOG
+
+## 5.3.0-rc.3—PC
+
+- 修复部分 PMX 隐藏贴花在预览中遮挡眼睛的问题。减面前过滤漫反射 `alpha <= 0` 的材质面，保留材质顺序，重算面索引与计数。
+- `input.hidden_materials_removed` 数组逐项记录材质名 `name` 和移除的三角面数 `faces`。`input.triangles` 为过滤后、减面前的计数。若无剩余面，在 `INPUT` 阶段停止。游戏内表现未验证。
+
 ## 5.3.0-rc.2—PC
 - 独立 PC / Steam 版，BC7-linear，natives/STM/。平台进入配置、TEX、清单、回读与交付名称，不混用成品。
 ## 5.3.0-rc.1

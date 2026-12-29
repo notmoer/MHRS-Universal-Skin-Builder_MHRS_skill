@@ -82,6 +82,7 @@ tests/test_diagnose.py
 tests/test_edition.py
 tests/test_fit42.py
 tests/test_guards43.py
+tests/test_hidden_materials.py
 tests/test_local_chain.py
 tests/test_parts50.py
 tests/test_public53.py

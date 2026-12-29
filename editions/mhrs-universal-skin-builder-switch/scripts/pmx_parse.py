@@ -463,7 +463,7 @@ def parse(path,allow_dense=False):
         'materials': [{
             'name': m['name'], 'en_name': m['en_name'],
             'diffuse': [round(x, 5) for x in m['diffuse']],
-            'alpha': round(m['diffuse'][3], 5),
+            'alpha': m['diffuse'][3],  # Do not round tiny positive values to hidden.
             'specular':m['specular'],'spec_strength':m['spec_strength'],
             'sphere_mode':m['sphere_mode'],'toon_index':m['toon_index'],
             'tex_index': m['tex_index'],

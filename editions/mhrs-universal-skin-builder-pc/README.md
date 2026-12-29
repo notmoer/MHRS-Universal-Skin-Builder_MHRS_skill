@@ -1,4 +1,4 @@
-**5.3.0-rc.2—PC | PC / Steam** ・ 资源 `natives/STM/`，贴图 `BC7-linear`。PC：优先使用散件 ZIP（根目录 natives/STM/），交给兼容 MHRS 的 PC 模组管理器。PAK 为独立校验及兼容加载器备选，不能直接当作 NS 补丁包。 不自动安装。
+**5.3.0-rc.3—PC | PC / Steam** ・ 资源 `natives/STM/`，贴图 `BC7-linear`。PC：优先使用散件 ZIP（根目录 natives/STM/），交给兼容 MHRS 的 PC 模组管理器。PAK 为独立校验及兼容加载器备选，不能直接当作 NS 补丁包。 不自动安装。
 
 # MHRS Universal Skin Builder
 
@@ -7,6 +7,12 @@
 将带贴图的人形 PMX 转换为《怪物猎人崛起：曙光》STM 资源结构的**女性公会十字 pl279 外观候选**。支持命令行和 [AI 技能](SKILL.md)。转换离线运行，不自动安装，不修改游戏或存档。不适用于其他装备槽或 Switch 版资源。
 
 **先看版本**：公开源码包不包含原始 MESH、MDF、物理链或人物模型。使用有权使用的本地模板，或在已有配套的本地版中直接运行。原生模板不是要转换的 PMX。程序输出不是游戏实机验证结果。
+
+## RC3：隐藏贴花遮挡眼睛
+
+旧版可能把隐藏贴花当成可见面导出，导致预览中的眼睛显示为背景色。现在会自动过滤 PMX 材质漫反射 `alpha <= 0` 的面，包括依靠表情显示的初始隐藏面。判断与贴图像素无关，不修改原 PMX。
+
+沿用原命令，换新输出目录重建。查看 `pipeline_report.json` 的 `input.hidden_materials_removed` 数组（`name` 为材质名，`faces` 为移除的三角面数）。`input.triangles` 是过滤后、减面前的三角面数。若全部面被过滤，流程会在 `INPUT` 停止；请检查源材质的可见性。
 
 ## 快速开始
 

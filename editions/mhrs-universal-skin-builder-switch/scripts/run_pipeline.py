@@ -1,5 +1,6 @@
 #!/usr/bin/env python3
 """Offline stable pl279 builder. No uploads or installation."""
+import math
 import os
 os.environ['OPENBLAS_NUM_THREADS']='1'
 import argparse, json, sys, tempfile, subprocess, zipfile, gc
@@ -17,6 +18,44 @@ HERE=Path(__file__).resolve().parent
 
 def dump(path,content):
     path.write_text(json.dumps(content,ensure_ascii=False,allow_nan=False,indent=2),encoding='utf8')
+
+
+def strip_hidden(data):
+    """Drop hidden PMX triangles before decimation, preserving material IDs."""
+    faces, materials = data['faces'], data['materials']
+    offset = 0
+    removed = []
+    for mat in materials:
+        count = mat['face_vertex_count']
+        must(count >= 0 and count % 3 == 0 and mat['face_start'] == offset,
+             '无效的 PMX 材质面区间')
+        offset += count
+        must(math.isfinite(mat['alpha']), '无效的 PMX 材质透明度')
+        if count and mat['alpha'] <= 0:
+            removed.append(dict(name=mat['name'], faces=count // 3))
+    must(offset == len(faces), 'PMX 材质面区间未覆盖全部索引')
+    if not removed:
+        return []
+
+    kept = []
+    for mat in materials:
+        start, count = mat['face_start'], mat['face_vertex_count']
+        mat['face_start'] = len(kept)
+        if mat['alpha'] <= 0:
+            mat['face_vertex_count'] = 0
+        else:
+            kept.extend(faces[start:start + count])
+    data['faces'] = kept
+    meta = data['meta']
+    used = {m['tex_index'] for m in materials if m['face_vertex_count']
+            and 0 <= m['tex_index'] < len(data['textures'])}
+    meta.update(face_index_count=len(kept), triangle_count=len(kept) // 3,
+                used_texture_indices=sorted(used))
+    total = sum(m['face_vertex_count'] for m in materials)
+    meta['checks'].update(face_index_count=len(kept), material_face_vertices_sum=total,
+                          material_sum_matches=total == len(kept))
+    must(total == len(kept), '隐藏材质过滤后面数异常')
+    return removed
 
 
 def select(inp,work,selection,palette,overrides,dense=False):
@@ -46,6 +85,7 @@ def select(inp,work,selection,palette,overrides,dense=False):
     pmx=paths[0]; data,_=pmx_parse.parse(pmx,allow_dense=dense)
     ch=data['meta']['checks']; must(ch['parent_indices_valid'] and ch['material_sum_matches'],'骨骼父索引或材质面数异常')
     must(all(data['weights']),'PMX 含无权重顶点，请先修复')
+    data['_hidden_removed'] = strip_hidden(data)
     return pmx,data
 
 
@@ -67,7 +107,7 @@ def parse_choice(text):
             '不带物理骨骼':'static','无物理成品':'static','static':'static','stable':'static'}.get(text.strip().lower(),'ask')
 
 def main():
-    ap=argparse.ArgumentParser(description='5.3.0-rc.2—switch 高密度 PMX → MHRS NSW 女性 pl279：自动减面 / 静态 / 模板物理')
+    ap=argparse.ArgumentParser(description='5.3.0-rc.3—switch 高密度 PMX → MHRS NSW 女性 pl279：自动减面 / 静态 / 模板物理')
     ap.add_argument('--decimate',choices=('if_needed','never','always'),help='默认超过预算才减面')
     ap.add_argument('--vertex-budget',type=int,default=None)
     ap.add_argument('--choice',choices=['1','2','3'],help='选择一次直接执行：1 自动，2 手绘工程，3 静态')
@@ -132,7 +172,9 @@ def main():
         with tempfile.TemporaryDirectory(prefix='.work_',dir=out) as work:
             work=Path(work); stage=work/'check'; stage.mkdir()
             report['stage']='INPUT'; pmx,data=select(inp,work,a.select,ref.skin_bone_names,overrides,reduction!='never'); digest=sha_file(pmx)
-            report['input']=dict(file=pmx.name,sha256=digest,triangles=len(data['faces'])//3,vertices=len(data['weights']),bones=len(data['bones']),rigids=len(data['rigid_bodies']),joints=len(data['joints']),deform_counts=data['meta']['deform_counts'])
+            report['input']=dict(file=pmx.name,sha256=digest,triangles=len(data['faces'])//3,vertices=len(data['weights']),bones=len(data['bones']),rigids=len(data['rigid_bodies']),joints=len(data['joints']),deform_counts=data['meta']['deform_counts'],
+                                 hidden_materials_removed=data['_hidden_removed'])
+            must(data['faces'], '过滤隐藏材质后没有可见面，请检查 PMX 材质的 diffuse alpha')
             report['limitations']=['stable：头发、裙摆等按父骨跟随，无动态物理','无表情、软体、额外UV、toon或球面效果；SDEF/QDEF 线性化','离线诊断不代表实机兼容']
             doc.update(input_sha256=digest,inventory=repair.inventory(data));repair.write(out,doc)
             import density51
