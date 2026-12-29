@@ -1,5 +1,7 @@
 # MHRS Universal Skin Builder
 
+[English](README_EN.md) · 简体中文
+
 **v5.3.0-rc.2 · PC / Steam 与 Switch / NSW**
 
 把带贴图的人形 PMX 转换为《怪物猎人崛起：曙光》女性公会十字 `pl279` 外观候选。支持命令行和 AI 技能，离线制作，不自动安装或修改游戏文件。
