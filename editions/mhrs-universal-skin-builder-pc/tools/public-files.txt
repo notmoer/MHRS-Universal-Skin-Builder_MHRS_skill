@@ -29,6 +29,8 @@ docs/MAINTAINERS.md
 docs/MOTION.md
 docs/POSE.md
 docs/TEMPLATES.md
+docs/REBIND_TUTORIAL.md
+docs/TEMPLATE_BINDING.md
 input/把含贴图的模型ZIP放这里.txt
 motion.cmd
 motion/bake.py
@@ -74,6 +76,7 @@ scripts/motion_doctor.py
 scripts/pak_io.py
 scripts/parts50.py
 scripts/physics50.py
+scripts/pl279_bind.py
 scripts/pmx_parse.py
 scripts/regions52.py
 scripts/relax.py
@@ -113,6 +116,7 @@ tests/test_motion.py
 tests/test_motion_edition.py
 tests/test_parts50.py
 tests/test_public53.py
+tests/test_template_binding.py
 tests/test_regions52.py
 tests/test_release.py
 tests/test_repair47.py

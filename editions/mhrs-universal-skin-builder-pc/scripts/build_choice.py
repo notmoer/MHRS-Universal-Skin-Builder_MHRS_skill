@@ -3,9 +3,9 @@ import json
 import sys
 
 MODES = {'1':'自动制作物理骨骼（含双腿碰撞相关修复）','2':'Blender 手绘物理骨骼','3':'静态外观（无局部物理）'}
-SEAMS = {'repair':'继续修复','export':'导出当前版本'}
+SEAMS = {'repair':'继续修复','export':'导出当前版本','skip':'跳过缺失专项，继续其余制作'}
 QUESTION = '请选择本次制作方式：'+'；'.join(k+' '+v for k,v in MODES.items())
-SEAM_QUESTION = '未找到可靠的双侧接缝，请选择：1 继续修复；2 导出当前版本（腿缝未完整验证）。'
+SEAM_QUESTION = '未找到可靠的双侧接缝，请选择：1 继续修复；2 导出当前版本（腿缝未完整验证）；3 跳过缺失专项，继续其余制作（跳过不代表通过）。'
 
 
 def ask(question, options):
@@ -47,6 +47,13 @@ def evaluate(data,rg,report,overrides):
     else:reason='没有满足闭环、同侧支撑和腰腿权重要求的配对'
     report.update(status='UNRESOLVED',reason=reason)
     return False
+
+
+def skip_missing(info):
+    """Only absent evidence is skippable; any detected pairs still require verification."""
+    if info.get('status')!='UNRESOLVED' or set(info['sides'])=={'L','R'}:
+        raise ValueError('只可跳过缺少证据的双腿专项')
+    info.update(status='SKIPPED',decision='skip',missing_sides=sorted({'L','R'}-set(info['sides'])))
 
 
 def continue_repair(data,ref,cfg,out,overrides,report,adapt):

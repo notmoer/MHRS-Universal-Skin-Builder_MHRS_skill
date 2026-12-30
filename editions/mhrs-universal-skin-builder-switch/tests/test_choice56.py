@@ -19,10 +19,35 @@ class Decisions(unittest.TestCase):
             self.assertEqual(check_reports.summary(p)[1],4)
 
     def test_blank_and_cancel(self):
-        with patch('sys.stdin.isatty',return_value=True),patch('builtins.input',side_effect=['',EOFError(),KeyboardInterrupt(),'1','2']):
+        with patch('sys.stdin.isatty',return_value=True),patch('builtins.input',side_effect=['',EOFError(),KeyboardInterrupt(),'1','2','3']):
             for _ in range(3):self.assertIsNone(menu.ask(menu.QUESTION,menu.MODES))
             self.assertEqual(menu.ask(menu.SEAM_QUESTION,menu.SEAMS),'repair')
             self.assertEqual(menu.ask(menu.SEAM_QUESTION,menu.SEAMS),'export')
+            self.assertEqual(menu.ask(menu.SEAM_QUESTION,menu.SEAMS),'skip')
+
+    def test_skip_only_missing_evidence(self):
+        data={'materials':[dict(name='裤子',face_vertex_count=3)]}
+        for sides in ([],['L'],['R'],['L','R']):
+            info={};rg=dict(leg_seams=[dict(side=s,pairs=[[1,2]]) for s in sides])
+            if menu.evaluate(data,rg,info,None):
+                self.assertRaises(ValueError,menu.skip_missing,info)
+                self.assertEqual(info['status'],'PAIRED_PENDING_VERIFY')
+            else:
+                reason=info['reason'];menu.skip_missing(info)
+                self.assertEqual((info['status'],info['decision'],info['reason']),('SKIPPED','skip',reason))
+                self.assertEqual(info['sides'],sides)
+                self.assertEqual(info['missing_sides'],sorted({'L','R'}-set(sides)))
+        self.assertRaises(ValueError,menu.skip_missing,dict(status='FAILED',sides=[]))
+
+    def test_skip_not_a_build_mode(self):
+        with tempfile.TemporaryDirectory() as tmp:
+            for choice in (None,'2','3'):
+                p=Path(tmp)/str(choice)
+                cmd=[sys.executable,'-B',str(ROOT/'scripts/run_pipeline.py'),'--input',str(ROOT/'input'),'--out',str(p),'--seam-action','skip']
+                if choice:cmd+=['--choice',choice]
+                r=subprocess.run(cmd,stdin=subprocess.DEVNULL,capture_output=True)
+                self.assertEqual(r.returncode,3 if choice else 4,r.stderr)
+                self.assertFalse((p/'candidate').exists())
 
     def test_no_reuse(self):
         a=SimpleNamespace(resume_blend=None,choice=None,physics='template',local_physics=None)

@@ -229,6 +229,32 @@ def _region(key):
     return 'head' if key.startswith(('Head', 'Neck')) else 'trunk'
 
 
+def reduce_skeleton(rows, targets, names):
+    """Build a separate fit rig: discard unused controls and merge followers.
+
+    Never renumber PMX rows in-place: the physics and audit paths need source IDs.
+    Unmapped/invalid positive weights must fail before any merge or pruning.
+    """
+    active=set(); output=[]; used=set(); merged=0
+    index={key:i for i,key in enumerate(names)}
+    for v,row in enumerate(rows):
+        acc={}
+        for b,w in row:
+            if not 0<=b<len(targets) or not np.isfinite(w) or w<0:
+                raise ValueError('invalid PMX weight at vertex %d'%v)
+            if not w:continue
+            key=targets[b]
+            if key not in index:
+                raise ValueError(f'unmapped positive weight: vertex={v}, bone={b}, weight={w:.7g}; see bone_map.json / --bone-map')
+            used.add(b);active.add(key);merged+=int(key in acc)
+            acc[key]=acc.get(key,0.)+float(w)
+        output.append([(index[k],value) for k,value in acc.items()])
+    return output,dict(source_bones=len(targets),unused_controls=len(targets)-len(used),
+                       weighted_source_bones=len(used),fit_targets=len(active),
+                       folded_bones=len(used)-len(active),merged_influences=merged,
+                       target_names=sorted(active),original_modified=False)
+
+
 def _weights(rows, targets, names, src, xyz, report):
     ids = {key:i for i,key in enumerate(names)}
     weights = np.zeros((len(rows), len(names)), np.float32)
@@ -352,7 +378,7 @@ def _reference(mesh):
 
 def convert(data, mesh,fit=None,overrides=None,audit=None):
     """Return PMX-order xyz, normal, palette joints, byte weights and diagnostics."""
-    _, world, _ = skeleton(mesh)
+    parents, world, _ = skeleton(mesh)
     if not 1 <= len(mesh.skin_to_full) <= 256:
         raise ValueError('invalid skin palette size')
     dst = {mesh.bone_names[i]:world[i,:3,3] for i in mesh.skin_to_full}
@@ -375,7 +401,10 @@ def convert(data, mesh,fit=None,overrides=None,audit=None):
     fit=fit or {}
     matrices = _fit(src,dst,report,fit.get('mode','balanced'),fit.get('width',1.))
     names = [n for n in dst if n in matrices]
-    weights, conflict = _weights(data['weights'],targets,names,src,xyz,report)
+    fit_rows,reduction=reduce_skeleton(data['weights'],targets,names)
+    report['skeleton_reduction']=reduction
+    if audit is not None:audit['skeleton_reduction']=reduction
+    weights, conflict = _weights(fit_rows,names,names,src,xyz,report)
     data.pop('_cuff_lock',None)
     if not overrides and data.get('_leg_auto',False):
         import leg_guard
@@ -387,7 +416,7 @@ def convert(data, mesh,fit=None,overrides=None,audit=None):
         weights[points]=0;weights[points,names.index(bone)]=1
     palette = {mesh.bone_names[i]:j for j,i in enumerate(mesh.skin_to_full)}
     idx,j,w = _pack(weights,[palette[n] for n in names])
-    # Bake the same quantised weights used by the final engine. Normal matrices
+    # Fit only: source weights bend the input into the template's rest pose. Normal matrices
     # are inverse-transposed because segment fitting is not a uniform scale.
     linear = np.array([matrices[n][0] for n in names])
     shift = np.array([matrices[n][1] for n in names])
@@ -402,6 +431,11 @@ def convert(data, mesh,fit=None,overrides=None,audit=None):
     ln = np.linalg.norm(norm,axis=1)
     norm[ln<1e-10] = [0.,1.,0.]
     norm /= np.linalg.norm(norm,axis=1,keepdims=True)
+    if 4 in mesh.streams:
+        import pl279_bind
+        if audit is not None:data['_part_rows']=audit['bones']
+        j,w=pl279_bind.bind(mesh,parents,pos,norm,faces,data,names,weights,dst,report)
+        if audit is not None:audit['template_binding']=report['template_binding']
     output, reference = _orientation(pos,norm,faces), _reference(mesh)
     report.update(flip=bool(output!=reference if output and reference else np.prod(report['axis'])<0),
                   orientation=[output,reference], zero_normals=int((ln<1e-10).sum()),

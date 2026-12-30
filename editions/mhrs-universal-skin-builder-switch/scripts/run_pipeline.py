@@ -94,6 +94,7 @@ def adapt(data,ref,cfg,out,overrides,report):
     audit={}
     try:pos,norm,j,w,rg=rig.convert(data,ref,cfg['fit'],overrides,audit)
     finally:dump(out/'bone_map.json',audit)
+    must('template_binding' in rg,'缺少 pl279 模板权重；禁止回退源人体蒙皮')
     report['rig']=rg
     return pos,norm,j,w,rg
 
@@ -108,10 +109,10 @@ def parse_choice(text):
             '不带物理骨骼':'static','无物理成品':'static','static':'static','stable':'static'}.get(text.strip().lower(),'ask')
 
 def main():
-    ap=argparse.ArgumentParser(allow_abbrev=False,description='5.3.0-rc.6—switch 高密度 PMX → MHRS NSW 女性 pl279：自动减面 / 静态 / 模板物理')
+    ap=argparse.ArgumentParser(allow_abbrev=False,description='精简源骨、对齐并重绑女性 pl279 模板 · 5.3.0-rc.8—switch 高密度 PMX → MHRS NSW 女性 pl279：自动减面 / 静态 / 模板物理')
     ap.add_argument('--decimate',choices=('if_needed','never','always'),help='默认超过预算才减面')
     ap.add_argument('--vertex-budget',type=int,default=None)
-    ap.add_argument('--seam-action',choices=['repair','export'],help='接缝不足时按本次用户决定继续修复或导出当前版本')
+    ap.add_argument('--seam-action',choices=list(menu.SEAMS),help='接缝不足时按本次用户决定继续修复、导出当前版本或跳过缺失专项')
     ap.add_argument('--choice',choices=['1','2','3'],help='选择一次直接执行：1 自动，2 手绘工程，3 静态')
     ap.add_argument('--triangle-budget',type=int,default=490000)
     ap.add_argument('--physics-parts',help='template 专用：auto 至少一个；或 hair,skirt,breast 子集，列出的每项都必须成功')
@@ -226,13 +227,17 @@ def main():
                     if info['status']=='UNRESOLVED':
                         decision=menu.ask(menu.SEAM_QUESTION,menu.SEAMS)
                 if info['status']=='UNRESOLVED':
-                    if decision!='export':
+                    if decision=='skip':
+                        menu.skip_missing(info)
+                        report['limitations'].append('已跳过缺失的双腿接缝、相关膝带分区及碰撞专项；不代表验证通过，已识别的接缝仍需回读')
+                    elif decision=='export':
+                        info.update(status='EXPORT_UNVERIFIED',decision='export')
+                        report['limitations'].append('按用户选择导出当前版本；双侧接缝未完整验证')
+                        name=name.removesuffix(verify.EDITION)+'_LegUnverified'+verify.EDITION
+                    else:
                         menu.wait(report,'AWAIT_SEAM_CHOICE');doc.update(status=report['stage'])
                         repair.write(out,doc);dump(out/'pipeline_report.json',report)
                         dump(out/'diagnosis.json',menu.diagnosis(doc,report));return 4
-                    info.update(status='EXPORT_UNVERIFIED',decision='export')
-                    report['limitations'].append('按用户选择导出当前版本；双侧接缝未完整验证')
-                    name=name.removesuffix(verify.EDITION)+'_LegUnverified'+verify.EDITION
             if choice=='static':
                 must(not a.require_physics and cfg['physics']['require_physics'] not in (True,'true') and a.physics_parts is None and a.chain_backend=='auto','无物理成品不能同时强制物理、指定物理部位或链后端')
                 physical=False;mode='stable';cfg['physics']=dict(DEFAULTS['physics']);rg['mode']='stable'
@@ -265,6 +270,8 @@ def main():
                 if info['enabled'] and info['status']=='PAIRED_PENDING_VERIFY' and (not required or 'skirt' in required):
                     report['leg_collision']={}
                     ctx.update(rows=rows,required=required,collision=report['leg_collision'])
+                elif info['status']=='SKIPPED':
+                    report['leg_collision']=dict(status='SKIPPED',applied=False,reason=info['reason'])
                 else:
                     report['leg_collision']=dict(status='SKIPPED_CURRENT' if info['status']=='EXPORT_UNVERIFIED' else 'DISABLED',applied=False)
                 doc['physics']=dict(required=required,recognized=plan[0]['recognized'])
@@ -284,6 +291,7 @@ def main():
             mapping=work/'bone_map.json';shutil.copyfile(out/'bone_map.json',mapping)
             source=source_rig.export(stage,data,mapping,built,digest)
             extra=dict(platform=verify.PLATFORM,texture_layout=verify.LAYOUT,edition=verify.EDITION)
+            extra['template_binding']=rg['template_binding']
             extra['leg_review']=info.copy()
             if rg.get('leg_seams'):extra['leg_seams']=rg['leg_seams']
             if physical:

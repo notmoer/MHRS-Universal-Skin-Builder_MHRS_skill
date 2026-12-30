@@ -1,8 +1,10 @@
-**5.3.0-rc.6—PC | PC / Steam** — `natives/STM/`, TEX.28 `BC7-linear`. Use the matching game loader. Not tested in-game.
+**5.3.0-rc.8—PC | PC / Steam** — `natives/STM/`, TEX.28 `BC7-linear`. Use the matching game loader. Not tested in-game.
 
 [AI leg repair and verification](docs/AI_REPAIR.md) · `python -B scripts/check_legs.py output/leg01 --both`
 
 # MHRS Universal Skin Builder
+
+Reduce redundant source bone influences for rigged bodies of different proportions and sexes. Retarget to female pl279 only. [Repair tutorial (Chinese)](docs/REBIND_TUTORIAL.md) · [Template binding](docs/TEMPLATE_BINDING.md): Body weights come from the pl279 template. Local physics uses the character's own attachment regions on compatible game chains. A rigged PMX and matching templates are required.
 
 [简体中文](README.md) · [Template inventory](docs/TEMPLATES.md) · [Contributing](CONTRIBUTING.md)
 
@@ -10,7 +12,7 @@ Offline PMX outfit conversion for the female Guild Cross slot `pl279` in the STM
 
 [Tools](技能工具.md) · [Practical tips](使用技巧.md) · [Motion and profile setup](docs/MOTION.md)
 
-Choose a mode for every new build: 1 automatic physics with leg and skirt checks, 2 Blender painting, or 3 static. No selection means no build. Only mode 1 runs automatic leg repair. When bilateral seam evidence is missing, choose **Continue repair** or **Export current version**. Export still requires all ordinary checks and carries an unverified seam label.
+Choose a mode for every new build: 1 automatic physics with leg and skirt checks, 2 Blender painting, or 3 static. No selection means no build. Only mode 1 runs automatic leg repair. When bilateral seam evidence is missing, choose **Continue repair**, **Export current version** or **Skip missing checks** (`--seam-action skip`). Skipping is not a pass; existing pairs and core gates are still checked. Export still requires all ordinary checks and carries an unverified seam label.
 
 ## Quick start
 

@@ -1,5 +1,16 @@
 # CHANGELOG
 
+## 5.3.0-rc.8—PC
+
+- 允许在自动物理缺少双侧接缝证据时选择跳过缺失专项，保留已识别的接缝回读。跳过不等于验证通过。
+- 拟合前剔除不参与蒙皮的源控制骨并归并同目标影响，保留参考锚点和局部骨身份。补充外套、腰带识别和独立衣片重绑，改善不同体型在深蹲、翻滚时的应变。详见[修复教程](docs/REBIND_TUTORIAL.md)。
+- Fold source influences onto the female pl279 reference. Retry noisy garment panels without relaxing pose gates. Explicitly skip missing leg checks, never detected failures. Includes an illustrated-by-example repair walkthrough in Chinese.
+
+## 5.3.0-rc.7—PC
+
+- 人体蒙皮从 pl279 模板分区转移，角色局部物理在主绑定后挂接。新增模板指纹和分区报告、回读校验与回归用例。
+- Transfer body weights from pl279, attach character-specific physics and verify the template and skin stream fingerprints.
+
 ## 5.3.0-rc.6—PC
 
 - 每次新制作先选择。自动物理包含双腿接缝和裙腿检查；手绘、静态不启用专项。无可靠接缝时等待用户决定，新增原因诊断记录。

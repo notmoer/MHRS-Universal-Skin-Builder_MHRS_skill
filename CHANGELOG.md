@@ -1,5 +1,13 @@
 # CHANGELOG
 
+## 5.3.0-rc.8 — PC & Switch
+
+- 包含未单独发布的 RC7：人体蒙皮改由对应平台 pl279 模板表面提供，局部物理挂接现有兼容链。RC8 在拟合时去除无权重控制骨的影响、合并同目标权重，保留必要锚点和原 PMX。
+- 长裤模型可能没有独立袜口。自动物理缺少双侧证据时，可选 `--seam-action skip` 跳过缺失的接缝、关联膝带分区和碰撞专项。`SKIPPED` 不是通过；已有配对和核心校验仍生效。
+- 跳过专项不能解决动作拉伸。新增外套与腰带识别，`panel_rebind` 按独立衣片调整模板支撑，修复测试男模在深蹲、翻滚等动作下的应变超限。双端内置中文修复教程。
+- Includes RC7 template-based skin transfer. RC8 folds redundant influences, adds explicit skipping for missing leg checks and retries isolated garment panels without relaxing pose gates. Both editions include a repair tutorial.
+- 本地带模板每端 170 项通过，六组构建与独立回读通过。Offline only; no in-game verification.
+
 ## 5.3.0-rc.6 — PC & Switch
 
 - 每次新制作先选模式。仅自动物理启用双腿专项修复；接缝不完整时可继续诊断或导出带标记的当前版本。新增失败阶段、修复尝试与验证记录。

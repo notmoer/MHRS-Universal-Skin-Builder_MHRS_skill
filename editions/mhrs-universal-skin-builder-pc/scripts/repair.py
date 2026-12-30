@@ -77,11 +77,15 @@ def record_best(doc,trial):
 
 def search(data,ref,pos,norm,j,w,rg,cfg,uv,slots,out,doc,ctx=None):
     args=cfg['relax'].copy();mode=args.pop('garment');mat=seams.material_ids(data)
-    simple=garment.cloth_mask(data);extra=garment.cloth_mask(data,expanded=True);hose=garment.hosiery_mask(data)
+    skip_legs=doc.get('leg_review',{}).get('status')=='SKIPPED'
+    if skip_legs:
+        doc['region_scan']=dict(status='SKIPPED',eligible=False,reason='按本次选择跳过双侧膝带分区')
+    simple=garment.cloth_mask(data);extra=garment.cloth_mask(data,expanded=True)
+    hose=None if skip_legs else garment.hosiery_mask(data)
     if mode=='on' and not extra.any():raise ValueError('没有可识别的衣装材质')
     sk=diagnose._Rig(ref);reference=diagnose._Scene([ref],sk)
     presets=[('ordinary',None,args)] if mode!='on' else [('forced_garment',extra,args)]
-    if rg.get('leg_seams') and not doc['locked'] and mode=='auto' and doc['mode']=='auto':
+    if not skip_legs and rg.get('leg_seams') and not doc['locked'] and mode=='auto' and doc['mode']=='auto':
         presets.insert(0,('cuff_focus',extra,dict(cut=1.35,power=2.0,iterations=24,projection=8)))
     if doc.get('density',{}).get('applied') and mode!='off' and simple.any() and doc['mode']=='auto':
         presets=[('density_panel',extra,dict(args,dense=.92)),('density_tight',extra,dict(args,dense=.98))]+presets
@@ -89,6 +93,10 @@ def search(data,ref,pos,norm,j,w,rg,cfg,uv,slots,out,doc,ctx=None):
     while presets and len(doc['attempts'])<doc['budget']:
         label,mask,params=presets.pop(0)
         seedj,seedw=j,w;region_info=None
+        if label=='panel_rebind':
+            seedj,seedw,region_info=garment.panel_rebind(pos,data['faces'],j,w,ref,mask,sk)
+            if not region_info:continue
+            region_info['warning']='连通衣片已重绑；请实机检查肩肘、腰带、外套下摆、鞋口及下蹲动作'
         if label.startswith('regional_'):
             import regions52
             proposal=regions52.rebuild(data,ref,sk,pos,norm,j,w,mat,doc['region_scan'],.85 if label=='regional_joined' else .9)
@@ -143,7 +151,7 @@ def search(data,ref,pos,norm,j,w,rg,cfg,uv,slots,out,doc,ctx=None):
         if mode=='auto' and mask is None and simple.any():
             active=simple;presets.append(('garment',active,args));continue
         if doc['mode']=='off':break
-        if not regional and mode=='auto' and ctx is None and not doc['locked'] and pos is not None and len(pos)<=100000 and mask is not None:
+        if not skip_legs and not regional and mode=='auto' and ctx is None and not doc['locked'] and pos is not None and len(pos)<=100000 and mask is not None:
             import regions52
             regional=True
             scan=doc['region_scan']=regions52.detect(data,pos,mat,trial['hot_materials'])
@@ -158,6 +166,11 @@ def search(data,ref,pos,norm,j,w,rg,cfg,uv,slots,out,doc,ctx=None):
             tuned=True
             locked=set(doc['locked'])
             if active is None:locked.add('projection')
+            if (mode=='auto' and not locked and 'skeleton_reduction' in rg
+                    and pos is not None and len(pos)<=100000 and extra.any()
+                    and not (ctx and ctx.get('manual')) and not rg.get('leg_seams')
+                    and any(k in trial['failed_poses'] for k in ('squat','roll','bend'))):
+                presets.append(('panel_rebind',extra,dict(cut=1.35,power=1.65,iterations=24,projection=8)))
             presets.extend((k,active,q) for k,q in variants(args,problems,locked))
     best=doc.get('best_diagnostic',doc['attempts'][-1])
     raise ValueError('未通过；较少失败项的方案 '+best['strategy']+'：'+str(best.get('failures',[])))

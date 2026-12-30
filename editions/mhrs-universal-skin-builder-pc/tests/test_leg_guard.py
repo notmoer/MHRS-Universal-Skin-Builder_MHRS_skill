@@ -61,3 +61,10 @@ class LegGuard(unittest.TestCase):
         v=dict(ok=True,gate=dict(publishable=True),platform='STM',diagnostics=dict(poses=poses,leg_seams={'L0':row}))
         self.assertTrue(check_legs.check(p,v));self.assertRaises(ValueError,check_legs.check,p,v,True)
         row['max_mm']['stance']=.2;self.assertRaises(ValueError,check_legs.check,p,v)
+        review=dict(status='SKIPPED',sides=['L'],missing_sides=['R'],decision='skip')
+        p['leg_review']=v['diagnostics']['leg_review']=review
+        self.assertRaises(ValueError,check_legs.check,p,v,allow_skipped=True)
+        p['rig'].clear();v['diagnostics']['leg_seams'].clear()
+        review.update(sides=[],missing_sides=['L','R'])
+        self.assertEqual(check_legs.check(p,v,allow_skipped=True),{})
+        self.assertRaises(ValueError,check_legs.check,p,v,True)

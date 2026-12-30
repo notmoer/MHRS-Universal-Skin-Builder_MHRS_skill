@@ -2,7 +2,7 @@
 
 [简体中文](README.md) · English
 
-**v5.3.0-rc.6 · PC / Steam and Switch / NSW**
+**v5.3.0-rc.8 · PC / Steam and Switch / NSW**
 
 ## 项目介绍 / Overview
 
@@ -35,9 +35,11 @@ The two editions use different texture layouts and resource paths and cannot be 
 
 ### 使用 AI 技能 / Using the AI skill
 
-在支持本地 Python 的技能环境中，按目标平台加载 [PC Skill](editions/mhrs-universal-skin-builder-pc/SKILL.md) 或 [Switch Skill](editions/mhrs-universal-skin-builder-switch/SKILL.md)。每次新制作先选择模式，未选择则等待。只有「1 自动制作物理骨骼」启用双腿专项修复。接缝证据不足时，可选择「继续修复」或「导出当前版本」。后者仍须通过常规验证，文件名会标注 `LegUnverified`。
+在支持本地 Python 的环境中加载 [PC Skill](editions/mhrs-universal-skin-builder-pc/SKILL.md) 或 [Switch Skill](editions/mhrs-universal-skin-builder-switch/SKILL.md)。每次制作先选模式。仅自动物理启用双腿专项。接缝证据不足时，可继续修复、导出带 `LegUnverified` 标记的当前版本，或在确认没有对应部件后跳过缺失专项。跳过不代表验证通过。
 
-Load the matching skill in an environment that can run Python locally. Choose a mode for every new build. Only mode 1 enables automatic leg repair. If seam evidence is incomplete, retry or export a labeled version subject to the standard checks. Example after selecting mode 3:
+源骨精简与模板重绑教程 / Retargeting guide (Chinese): [PC](editions/mhrs-universal-skin-builder-pc/docs/REBIND_TUTORIAL.md) · [Switch](editions/mhrs-universal-skin-builder-switch/docs/REBIND_TUTORIAL.md)
+
+Choose a mode for each build. Only automatic physics enables leg repair. If evidence is incomplete, retry, export a labeled version or explicitly skip missing checks. Core checks still apply. Example after selecting mode 3:
 
 > 使用模式 3 将 `model.zip` 制作为高清静态外观。通过离线检查后返回外观包和验证报告，不要安装。<br>
 > Use mode 3 to build a static outfit from `model.zip` with high-quality textures. If offline checks pass, return the outfit package and verification report without installing anything.
@@ -91,7 +93,7 @@ Check `pipeline_report.json` for `PUBLISH` and `publishable=true` before opening
 
 The tool supports skeleton adaptation, high-density mesh decimation, regional skin-weight repair, atlas repacking, and output read-back. Results are written to a new output directory. `PUBLISH` and `publishable=true` mean offline checks passed and **do not represent in-game validation**. Do not load PAK and loose files together.
 
-## 当前版本局限 / Limitations in v5.3.0-rc.6
+## 当前版本局限 / Limitations in v5.3.0-rc.8
 
 - **槽位与格式 / Slot and format** — 仅支持女性公会十字 `pl279`。不直接导入 FBX、VRM 或普通 `.blend`；回传仅接受本工具导出的工程。<br>
   Only the female Guild Cross slot (`pl279`) is supported. FBX, VRM and arbitrary Blender files are not direct inputs. Only projects exported by this tool can be resumed.

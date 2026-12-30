@@ -10,7 +10,7 @@ class MotionEdition(unittest.TestCase):
         public = package.collect(ROOT)
         for name in ('motion/test.lua','motion/test_runtime.lua','motion/prepare.py','scripts/motion_doctor.py','使用技巧.md','技能工具.md'):
             self.assertIn(name, public)
-        self.assertEqual((ROOT/'VERSION').read_text().strip(), '5.3.0-rc.6'+v.EDITION)
+        self.assertEqual((ROOT/'VERSION').read_text().strip(), '5.3.0-rc.8'+v.EDITION)
     def test_bad_input_does_not_create_output(self):
         with tempfile.TemporaryDirectory() as tmp, patch.object(md.doctor,'inspect',return_value={'physics':False,'blocked':[]}):
             base=Path(tmp); target=base/'result'

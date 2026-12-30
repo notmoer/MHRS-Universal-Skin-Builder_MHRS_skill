@@ -1,10 +1,14 @@
 ---
 name: mhrs-universal-skin-builder-switch
-description: 仅制作 Nintendo Switch / NSW 手机移植版 外观。将完整人形 PMX 或带贴图 ZIP 转为 NSW 女性公会十字 pl279 外观。支持自动诊断并修复大腿与袜口绑定断层、大腿穿模分析、裙摆动态补偿、发根重绑、静态、自动局部物理和 Blender 手绘回传，离线验证，不安装。
+description: 仅制作 Nintendo Switch / NSW 手机移植版 外观。精简不同性别、体型人形 PMX 的源骨映射，对齐并重绑女性公会十字 f/pl279 模板；不改原模型。将完整人形 PMX 或带贴图 ZIP 转为 NSW 女性公会十字 pl279 外观。支持自动诊断并修复大腿与袜口绑定断层、大腿穿模分析、裙摆动态补偿、发根重绑、静态、自动局部物理和 Blender 手绘回传，离线验证，不安装。
 ---
-# MHRS Universal Skin Builder 5.3.0-rc.6—switch
+# MHRS Universal Skin Builder 5.3.0-rc.8—switch
 
 只输出 Nintendo Switch / NSW 手机移植版，资源前缀 natives/NSW/，TEX.28 使用 BC7-GOB。用户需要另一个平台请使用对应技能，不得通过仅改名、替换目录来跨端。请核对 manifest.platform、verification.platform、贴图及 PAK 全路径哈希。
+
+**任务定义**：精简不同性别、体型人形 PMX 的源骨映射，对齐并重绑女性公会十字 f/pl279 模板；不改原模型。先读[源骨精简与重绑修复教程](docs/REBIND_TUTORIAL.md)，核对 `skeleton_reduction`、模板指纹和最终姿态。
+
+**绑定规则**：人体使用女性 pl279 骨架与模板表面蒙皮。PMX 用于拟合、部位识别和局部物理分配，禁止把原人体权重直接写回。不要将“增加角色物理”误解为追加不兼容的 PMX 骨号。独立回读检查 `bones.template_binding`；物理部位以 `physics.active` 为准。参见[模板绑定](docs/TEMPLATE_BINDING.md)。
 
 ## 每次新制作必须先让用户选择
 
@@ -16,12 +20,14 @@ description: 仅制作 Nintendo Switch / NSW 手机移植版 外观。将完整�
 
 未选择时立即停止。用户选定后才将数字传入 `--choice`。无交互终端返回 `AWAIT_CHOICE` 和退出码 4；这不是错误，AI 不能替用户重试。`--physics template` 本身不代表用户已选 1。每个新模型独立选择，不能把本次选择写成默认值。
 
-## 没有可靠接缝时，再给两个选项
+## 没有可靠接缝时，再给三个选项
 
-仅在自动模式出现 `AWAIT_SEAM_CHOICE` 时，先展示 `leg_review.reason` 和已命中侧别，再向用户提问：**未找到可靠的双侧接缝，继续修复还是导出当前版本？**
+仅在自动模式出现 `AWAIT_SEAM_CHOICE` 时，先展示 `leg_review.reason` 和已命中侧别，再向用户提问：**未找到可靠的双侧接缝，继续修复、导出当前版本，还是没有该部件，跳过专项？**
 
 1. **继续修复** → 保留这次原始输入、模式和参数，在全新输出目录追加 `--seam-action repair`。扩展袜类名称识别，复查闭环、侧别与骨骼支撑。仍无证据时再次询问；不要重复无变化的命令。根据诊断请用户补充原模型、材质名或明确映射。
 2. **导出当前版本** → 仅用户明确选择后，在全新输出目录追加 `--seam-action export`。保留当前可用结果，缺乏证据时不再推裙或猜绑。必须通过基础检查、物理要求与 11 姿态；不能绕过实际检测失败。导出包有 `LegUnverified` 标记，说明“接缝未完整验证”。
+
+3. **没有该部件，跳过专项** → 仅在用户确认后换新目录追加 `--seam-action skip`。保留模型、已选物理及已有配对的验证；缺失的袜口、关联膝带分区和碰撞不制作。`SKIPPED` 不是通过，`check_legs.py` 返回 2。不要把它写成静态 `--choice 3`。
 
 二次选项与制作方式是不同问题。未回答二次问题时停止，不创建成品。非交互环境保留第一次报告，用新目录重跑；禁止预先设置默认导出。普通入口看到 `leg_review.status=OFFLINE_PASS` 后再核对 `check_legs.py --both`。`leg_collision` 单独记录碰撞结果，`NO_PAIR` 不是零穿模。特殊动态预设使用 Motion 命令时也只能在选择 1 后执行，子构建的等待问题由外层转交；两轮视为同一制作。
 

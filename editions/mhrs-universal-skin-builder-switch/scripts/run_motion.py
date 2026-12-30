@@ -58,7 +58,7 @@ def fit(src,root,profile):
 def main():
     parser=argparse.ArgumentParser(allow_abbrev=False,description=__doc__);parser.add_argument('--input',type=P,required=True);parser.add_argument('--out',required=True);parser.add_argument('--profile',type=P,default=M/'claude.json')
     import build_choice as menu
-    parser.add_argument('--choice',choices=['1','2','3']);parser.add_argument('--seam-action',choices=['repair','export'])
+    parser.add_argument('--choice',choices=['1','2','3']);parser.add_argument('--seam-action',choices=list(menu.SEAMS))
     args=parser.parse_args()
     for flag in ('--choice','--seam-action'):
         if sum(i.split('=',1)[0]==flag for i in sys.argv[1:])>1:parser.error('选择不可重复')
@@ -70,7 +70,7 @@ def main():
     root=b.safe_out(args.out).resolve();src=args.input.resolve()
     if any(root.is_relative_to(src.parent/k) for k in ('textures','PBR')):parser.error('输出不能写入输入贴图目录')
     if root.exists() or not __debug__:parser.error('需全新目录且不能使用 -O')
-    root.mkdir(parents=True);report=dict(version='5.3.0-rc.6',platform=PLATFORM,texture_layout=LAYOUT,slot='f/pl279',ok=False,stage='INPUT',runtime_verified=False,build_status='BLOCKED')
+    root.mkdir(parents=True);report=dict(version='5.3.0-rc.8',platform=PLATFORM,texture_layout=LAYOUT,slot='f/pl279',ok=False,stage='INPUT',runtime_verified=False,build_status='BLOCKED')
     def step(label,program,*params):
         report['stage']=label;log=root/(label+'.log')
         with log.open('x') as out:

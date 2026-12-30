@@ -44,3 +44,18 @@ class Repair(unittest.TestCase):
                 else:
                     with self.assertRaises(ValueError):run()
                     self.assertEqual(fix.call_count,1)
+
+    def test_skip_preserves_hard_strain_gate(self):
+        doc=dict(mode='auto',attempts=[],budget=3,locked=[],leg_review=dict(status='SKIPPED'))
+        fail=dict(ok=False,articulation_ok=True,failures=['squat:e.mean>baseline'],hot_materials=[0])
+        data=dict(materials=[dict(name='上衣',face_vertex_count=3)],faces=[0,1,2]);raw=np.ones((3,8))
+        with (tempfile.TemporaryDirectory() as root,patch.object(repair.diagnose,'_Rig'),
+              patch.object(repair.diagnose,'_Scene'),patch.object(repair.relax,'improve',return_value=(raw,raw)) as fix,
+              patch.object(repair.geometry,'make',return_value=(b'',[],[])),patch.object(repair,'evaluate',return_value=fail),
+              patch('regions52.detect') as detect,patch('leg_guard.lock') as lock):
+            with self.assertRaisesRegex(ValueError,'squat:e.mean'):
+                repair.search(data,None,np.zeros((3,3)),None,raw,raw,dict(flip=False,leg_seams=[{}]),DEFAULTS,None,None,Path(root),doc)
+            self.assertEqual(doc['region_scan']['status'],'SKIPPED');detect.assert_not_called()
+            self.assertEqual([t['strategy'] for t in doc['attempts']],['ordinary','garment','joint_focus'])
+            self.assertEqual(lock.call_count,3)
+            self.assertTrue(all(c.kwargs['hosiery'] is None for c in fix.call_args_list))

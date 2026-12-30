@@ -28,7 +28,7 @@ def cloth_mask(data,expanded=False):
         tag=re.sub(r'(?<=[a-z])(?=[A-Z])',' ',tag).casefold()
         sleeve=re.search(r'袖|カフス|スリーブ|(?<![a-z])(?:cuffs?|wristbands?|(?:long|short|puff)sleeves?)(?![a-z])',tag)
         collar=re.search(r'立领|领座|翻领|衣领|立領|領座|翻領|内衬|內襯|襟|(?<![a-z])(?:collars?|lapels?|lining)(?![a-z])',tag)
-        extra=expanded and re.search(r'下装|下裝|上装|上裝|鞋|靴下|パンツ|くつ|サンダル|(?<![a-z])(?:footwear|heels?|sandals?|sneakers?|leggings?|bottoms?|trunks?|outerwear)(?![a-z])',tag)
+        extra=expanded and re.search(r'外套|腰带|腰帶|下装|下裝|上装|上裝|鞋|靴下|パンツ|くつ|サンダル|(?<![a-z])(?:footwear|heels?|sandals?|sneakers?|leggings?|bottoms?|trunks?|outerwear)(?![a-z])',tag)
         flags.append(not _SKIN.search(tag) and '发丝' not in tag and bool(_WEAR.search(tag) or _FABRIC.search(tag) or sleeve or collar or extra))
     return np.repeat(flags,counts)
 
@@ -145,3 +145,48 @@ def project(W,xyz,a,b,mats,eligible,steps,report):
         delta=X-initial; X=initial+delta*np.minimum(1.,.25/np.maximum(abs(delta).max(1,keepdims=True),1e-9))
         W[:,active]=X
     report.update(projected_vertices=int((abs(W-base).max(1)>.5/255).sum()),projection_max_delta=float(abs(W-base).max()))
+
+
+def panel_rebind(pos,faces,j,w,ref,mask,sk):
+    """Consolidate noisy template support on separate garment panels only."""
+    from rig import _pack
+    names=list(ref.skin_bone_names)
+    ids=np.unique(j[w>0]);keys=[names[i] for i in ids]
+    X=np.zeros((len(j),len(ids)),float); r,c=np.nonzero(w)
+    np.add.at(X,(r,np.searchsorted(ids,j[r,c])),w[r,c]/255.)
+    f=np.asarray(faces).reshape(-1,3)
+    permitted=np.zeros(len(X),bool);permitted[f[mask]]=True;permitted[f[~mask]]=False
+    a=f.ravel();b=f[:,[1,2,0]].ravel();g=islands(len(X),a,b)
+    order=np.argsort(g,kind='stable')
+    span=np.linalg.norm(sk.bind[sk.idx['L_Leg_00'],:3,3]-sk.bind[sk.idx['L_Leg_01'],:3,3])
+    hinges=[(i,keys.index(t)) for i,key in enumerate(keys) if key.endswith(('Leg_00','Arm_01'))
+            for t in [key[:-1]+str(int(key[-1])+1)] if t in keys]
+    counts={}
+    for s in np.split(order,np.flatnonzero(np.diff(g[order]))+1):
+        if len(s)<3 or not permitted[s].all():continue
+        Y=X[s];avg=Y.mean(0);k=avg.argmax();primary=keys[k];extent=np.ptp(pos[s],0)
+        support=[keys[i] for i in np.flatnonzero(avg)]
+        if any('Finger' in key for key in support) or avg[k]>.99999:continue
+        ankle=primary[:2]+'Leg_02'
+        if (ankle in keys and all(key.startswith(primary[:2]+'Leg') for key in support)
+                and extent[1]<.46*span and avg[keys.index(ankle)]>.1
+                and pos[s,1].max()<sk.bind[sk.idx[ankle],1,3]+.35*span):
+            # One low, disconnected shoe shell with real ankle support.
+            Y[:]=0;Y[:,keys.index(ankle)]=1;kind='ankle_shell'
+        elif (extent.max()<.76*span and not any(min(avg[i],avg[t])>.12 for i,t in hinges)
+              and not any(key.endswith(('Leg_01','Arm_02')) and avg[keys.index(key)]>.1
+                          and np.ptp(Y[:,keys.index(key)])>.7 for key in support)):
+            target=avg**3;target/=target.sum();Y=.99*target+.01*Y;kind='compact_panel'
+        elif primary=='Waist_00' and avg[k]>.62 and sum(avg[i] for i,key in enumerate(keys) if 'Leg' in key)<.1:
+            # Long coat with minor leg spill: keep a graded torso blend.
+            Y[:,[i for i,key in enumerate(keys) if 'Leg' in key]]*=.03
+            Y=.75*avg+.25*Y;kind='torso_panel'
+        else:
+            # Keep hinges mobile; never average across opposing limbs.
+            if any(key.startswith('L_') for key in support) and any(key.startswith('R_') for key in support):continue
+            Y=.25*avg+.75*Y;kind='graded_panel'
+        Y[Y<.012]=0;den=Y.sum(1,keepdims=True)
+        if (den<=0).any():continue
+        X[s]=Y/den;counts[kind]=counts.get(kind,0)+1
+    _,jj,ww=_pack(X,ids)
+    return jj,ww,counts

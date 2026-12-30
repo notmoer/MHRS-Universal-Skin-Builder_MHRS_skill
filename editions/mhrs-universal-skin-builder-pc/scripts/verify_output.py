@@ -120,6 +120,8 @@ def verify(root,template,preview,backend='auto'):
     bones=bone_export.verify(root,m,man)
     import source_rig
     bones['source']=source_rig.verify(root,man,m)
+    import pl279_bind
+    bones['template_binding']=pl279_bind.verify_binding(ref,man,json.loads((root.parent/'bone_map.json').read_bytes()))
     if physical:
         audit={}
         assets,chains=phy.load(ref,template,backend,audit)
@@ -127,6 +129,13 @@ def verify(root,template,preview,backend='auto'):
         physics=phy.verify(root,m,ref,chains,man)
         physics['chain_backend']=audit
     test=diagnose.check([m],ref,atlases,preview)
+    review=man.get('leg_review',{})
+    if review.get('status')=='SKIPPED':
+        sides={g['side'] for g in man.get('leg_seams',[])}
+        must(physical and review.get('decision')=='skip' and sides<{'L','R'} and
+             review.get('sides')==sorted(sides) and review.get('missing_sides')==sorted({'L','R'}-sides),
+             '接缝跳过记录与实际侧别不符')
+        test['leg_review']=review
     if 'leg_seams' in man:
         import leg_guard
         test['leg_seams']=leg_guard.check(m,m.source_vertices,man['leg_seams'])
