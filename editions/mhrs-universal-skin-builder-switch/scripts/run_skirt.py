@@ -35,7 +35,7 @@ def main():
     if out.exists():p.error('请指定全新的输出路径')
     if a.export_pmx and a.mode!='full':p.error('导出需要 full')
     out.mkdir(parents=True,exist_ok=False)
-    report=dict(version='6.0.0-rc.4',mode=a.mode,platform=PLATFORM,texture_layout=LAYOUT,slot='f/pl279',build_status='BLOCKED',
+    report=dict(version='6.0.0-rc.5',mode=a.mode,platform=PLATFORM,texture_layout=LAYOUT,slot='f/pl279',build_status='BLOCKED',
                 publishable=False,runtime_verified=False,analysis_ok=False,stage='INPUT',chain_simulated=False)
     try:
         with tempfile.TemporaryDirectory(dir=out) as td:

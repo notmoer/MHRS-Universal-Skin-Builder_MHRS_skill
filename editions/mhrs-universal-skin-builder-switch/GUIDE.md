@@ -1,4 +1,4 @@
-# 制作与排障 · Switch / NSW 手机移植版 · 6.0.0-rc.4
+# 制作与排障 · Switch / NSW 手机移植版 · 6.0.0-rc.5
 
 ## 1. 准备和选择
 
@@ -41,3 +41,43 @@ python -B tool.py legs output/demo01 --both
 ## 4. 失败定位
 
 退出 4 或 `WAIT_BLEND` 先补选择或回传；`INPUT` 先查目录、贴图、材质透明度；`SEARCH` 看 `repair_report.json` 失败策略、坏边和衣片支撑；`VERIFY` 排查模板、平台与候选是否同轮。失败保留诊断，另开目录重试，不降低标准。用 `python -B tool.py bug output/demo01` 生成精简摘要，人工复核再分享，不公开模型及未脱敏的原报告。旧 Motion 仅在 Source 提供。
+
+## 5. 从输入到成品：按失败阶段定位
+
+### 5.1 绑定和权重
+
+先对齐静止位，检查身体左右、单位、父子方向和完整矩阵，而不只看骨名。源骨重名或左右证据冲突时回查 `bone_map.json`，提供明确映射后另开输出目录；不能靠同一父骨让两侧同时动。人体不沿用 PMX 权重，检查 `candidate/manifest.json → template_binding`：
+
+- `pl279_surface_v2` 在头、躯干、左右手臂同区 LOD0 中预选近面，检查法向与距离后按最近点重心插值。只检查最近 12 个面心候选，距离上限 35 mm，法向余弦下限 0.15；不是全局最近曲面保证。
+- 已识别的衣物、腿区、远点和无可靠投影处保留分区核插值。看 `zones` 中 `projected_vertices`、`kernel_vertices` 和 P95 距离；这是初始转移统计，不等于最终物理受影响顶点数。`packing` 记录每点最多 6 个影响下的剪枝与舍入；回读骨表指纹、权重和、4 个探针及各动作。远点集中时优先查拟合，不能全局放宽阈值。
+
+### 5.2 衣片与物理一起查
+
+先分清腿面、外层、内衬、饰边、同位反面。固定镜头对比静止、蹲伏、跑、翻滚；只在某个视角消失先核对剔除、法线和透明通道。不要用删内衬、全衣焊点、重画整腿解决贴图或反面问题。
+
+1. `candidate/physics_report.json → plan` 查看 `bind_arc_v1` 的源链、根带衰减、拒绝分束、深度与目标链长。依据父序、侧别与方向选链，按模板绑定弧长分配；只从对应支撑骨划出权重，辅助节点不强塞进蒙皮表。手绘以回传结果为准，静态无此报告。
+2. 查 `active` 各部位的 `strip_probes` 正负扰动及对侧串动；指定部位缺失不得静默改为静态。核验 CHAIN48、JCNS 与模板字节一致。此处不转换 PMX 刚体或关节，不模拟游戏求解器。
+3. 自动模式在 `pipeline_report.json → leg_collision` 有可测分区时才尝试修形。`layer_guard` 在 6 mm 内结合三个角点一一对应、法向与厚度，区分 `matched_pairs`、`reverse_pairs`、`duplicate_pairs`。锁定跨非裙面的伙伴，同组位移但不合并 UV 或骨骼。匹配数不是穿模数，零匹配不是单层证明。
+4. `trials` 看逐次拒绝原因：`skin_changed` 是重新分配后权重变了，`layer_regression` 是局部层间检查失败。保留原有逐姿态不增、合计严格下降、峰值不超 2 mm 的限制；还要求绑定态及 11 姿态未新增被测非腿面严格交叉、配对层未翻转或超限漂移。已应用才从 `diagnostics.skirt_bake` 复算。`NO_SAFE_IMPROVEMENT` 保留原形，`LAYER_INCOMPLETE` 不作已检查声明。共面、异拓扑内衬、帧间和实际物理仍要人工复核。
+
+### 5.3 贴图依赖和成品
+
+按 PMX 相对路径保留目录；规范化后同名冲突先消歧。同目录检查法线、粗糙度与打包图，NRMR 需要真实 Alpha，分通道缩放。缺图先看 `surface.materials` 的选择证据；近看正常远看异常另查 mip 与 LOD，不重刷权重。
+
+`verification.json → materials` 从实际 MESH 绘制段核对七槽名称、面数与 MDF，按模板重建允许的引用，检查着色器、参数与 UseNRRT。循 `slots[].bindings` 追到 35 张包内 TEX 的尺寸、通道、mip 和摘要。`PASS` 仅限模板及打包资源，`external_status=INCOMPLETE` 明列未核实的原游戏依赖。只有同端、同版本原生资源可用于补证。
+
+`integrity` 记录清单摘要、平台根与唯一落点；拒绝路径别名、重名、文件夹冲突、链接、重键及 PAK/ZIP/清单不符。只针对单个候选；`installed_conflicts=NOT_CHECKED` 不代表机器上没有同路径 MOD。安装前人工对照现有覆盖顺序，保留上一个可用包和配置。如异常，仅撤回本轮文件，单独恢复原包复测。
+
+### 5.4 同平台版本回归
+
+不要覆盖旧目录。用同一 PMX、贴图、平台模板、选择、预算和质量在独立目录重建；先分别用对应版本 `verify`，再用新版：
+
+```sh
+python -B tool.py regress output/old output/new
+```
+
+传入含完整报告和 `candidate/` 的输出根，不是合集 ZIP。命令复查报告、实际双容器与清单，比较资源变更、保留的物理部位、接缝、探针和逐姿态相交。旧版已烘焙且保留面索引时，用同一批旧版源面在两个成品上回放，以免漏掉退出分区的衣片。其他情况看 `scope`：只比较报告时，核对面数相同也不能证明面身份相同。手工复核 `changed` 中的每项预期差异，尤其是材质改动。没有旧版的 `material_plan` 不可伪造，旧包请用原版校验，升级需重建。
+
+退出 0 `NO_REGRESSION_MEASURED` 仅表示可比项未恶化；2 `INCOMPLETE` 缺证据或不可比；3 `REGRESSION` 发现退化。后两种不要宣布升级验收通过。额外记录实机版本、装备切换、远近视角和动作；未测保持 `UNVERIFIED`。
+
+**方法来源与改编声明**：Monster Hunter Modding Skills（用户提供的 `monster-hunter-modding-skills-main.zip`，SHA-256 `91705435b8902ec76489bdbf8b5c6fcc852dd42a3caf2320beb69bfbbd224f72`）。原文档 [CC BY 4.0](https://creativecommons.org/licenses/by/4.0/)。本版将核心 binding、paired-geometry、offline-audit、iteration、fluffy 和 Rise rig-and-skin、layered-clothing、materials、chain 的方法中文改写并适配到 pl279 双端流程，非原作者背书。该署名与许可仅涉及文档来源，不授予游戏资源或第三方工具再分发权。

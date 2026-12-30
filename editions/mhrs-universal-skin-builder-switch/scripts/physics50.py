@@ -62,61 +62,115 @@ def micro_guard(pos,tri):
     return dist/.035
 
 
-def build_plan(rows,pos,ref,chains,required,trace,tri):
+def _profile(chain,world):
+    """Use all nodes for direction/length, but never invent a skin slot for a helper."""
+    names=chain['bones']
+    xyz=np.stack([world[n] for n in names])
+    steps=np.linalg.norm(np.diff(xyz,axis=0),axis=1)
+    check(len(steps)>0 and np.all(np.isfinite(steps)&(steps>1e-8)),f"链段无效 #{chain['id']}")
+    arc=np.r_[0.,steps.cumsum()]
+    supported=arc[[names.index(n) for n in chain['skin']]]
+    check((np.diff(supported)>0).all(),'蒙皮骨未按链序排列')
+    return xyz,arc[-1],supported
+
+
+def _targets(names,arc,depth):
+    # Normalize over the usable interval. A helper-only root or tip must not
+    # steal a fraction of a deformer's range, nor move it outside the palette.
+    if len(names)==1:return {names[0]:1.}
+    at=arc[0]+depth*(arc[-1]-arc[0])
+    j=min(int(np.searchsorted(arc,at,side='right')),len(names)-1)
+    frac=float(np.clip((at-arc[j-1])/(arc[j]-arc[j-1]),0,1))
+    return {n:w for n,w in ((names[j-1],1-frac),(names[j],frac)) if w>0}
+
+
+def build_plan(rows,pos,ref,chains,required,trace,tri,*,rest=None):
     """Choose whole strands by fitted support, not by bone numbers."""
-    import parts50
+    import parts50, rig
+    # A local cloth correction must not move the skeleton's reference anchors.
+    # Keep region eligibility and fragile-edge checks on the actual output.
+    binding=pos if rest is None else rest
+    if rest is not None:
+        check(rest.shape==pos.shape and np.isfinite(rest).all() and
+              np.linalg.norm(rest.astype(float)-pos,axis=1).max()<=.002,'invalid binding displacement')
+    check(all(row.get('index',i)==i and type(row.get('parent')) is int for i,row in enumerate(rows)),'源骨索引或父级异常')
+    order=list(rig._order([r['parent'] for r in rows]))  # also on report replay
     labels=parts50.classify(rows); enabled=set(required or PARTS)
     v,k,w=(trace[x] for x in ('vertex','bone','weight'))
     check(v.shape==k.shape==w.shape and v.ndim==1 and len(v)>0 and v.dtype.kind==k.dtype.kind=='i' and len(v)<=4*len(pos),'源权重轨迹形状错误')
     check(v.min()>=0 and v.max()<len(pos) and k.min()>=0 and k.max()<len(rows) and np.all(np.isfinite(w)&(w>0)&(w<=1.00001)),'源权重越界')
+    check(np.bincount(v).max()<=4 and np.bincount(v,w).max()<=1.00001,'单点源权重或槽数越界')
     check(set(np.unique(k))==set(labels) and all(rows[i]['weighted_vertices']==n for i,n in Counter(k.tolist()).items()),'源骨识别与轨迹不一致')
-    den=np.bincount(k,w,minlength=len(rows)); centers=np.stack([np.bincount(k,w*a,minlength=len(rows)) for a in pos[v].T],axis=1)/np.maximum(den[:,None],1e-20)
+    den=np.bincount(k,w,minlength=len(rows)); centers=np.stack([np.bincount(k,w*a,minlength=len(rows)) for a in binding[v].T],axis=1)/np.maximum(den[:,None],1e-20)
     sk=diagnose._Rig(ref); world={n:sk.bind[i,:3,3] for i,n in enumerate(sk.names)}
     palette={n:i for i,n in enumerate(ref.skin_bone_names)}
     eligible={i:p for i,p in labels.items() if p in enabled and region(p,centers[i:i+1])[0]}
     children=Counter(rows[i]['parent'] for i in eligible)
-    strands=defaultdict(list); distance={}
-    for i,p in eligible.items():
-        root=i; length=0.
-        while True:
-            parent=rows[root]['parent']
-            if eligible.get(parent)!=p or children[parent]>1:break
-            length+=float(np.linalg.norm(centers[root]-centers[parent]));root=parent
-        strands[root].append(i);distance[i]=length
-    mapping={}; assignments=[]
+    strands=defaultdict(list); distance={}; roots={}
+    for i in order:
+        if i not in eligible:continue
+        parent=rows[i]['parent']
+        if eligible.get(parent)==eligible[i] and children[parent]==1:
+            roots[i]=roots[parent]
+            distance[i]=distance[parent]+float(np.linalg.norm(centers[i]-centers[parent]))
+        else:roots[i]=i;distance[i]=0.
+        strands[roots[i]].append(i)
+    profiles={q['id']:_profile(q,world) for q in chains if q['part'] in enabled and q['skin']}
+    mapping={}; assignments=[]; rejected=[]; seam={}
     for root,ids in sorted(strands.items()):
-        part=eligible[root]; ids.sort(key=distance.get); span=max(distance[i] for i in ids)
+        part=eligible[root]; span=distance[ids[-1]]
         c=centers[ids].mean(axis=0); a=centers[root]; side=np.sign(c[0]); pivot=.016 if part!='breast' else .001
+        axis=centers[ids[-1]]-a; chord=np.linalg.norm(axis)
         def score(chain):
-            xyz=np.stack([world[x] for x in chain['bones']]); t=xyz.mean(axis=0)
+            xyz,length,_=profiles[chain['id']]; t=xyz.mean(axis=0)
             if abs(c[0])>pivot and t[0]*side < -.005:return float('inf')
             if part=='breast' and side*t[0]<=0:return float('inf')
             angle=0.
             if part=='skirt':
                 u,b=c[[0,2]],t[[0,2]];angle=.09*(1.-float(u@b)/max(1.e-8,float(np.linalg.norm(u)*np.linalg.norm(b))))
-            return np.linalg.norm(a-xyz[0])+.5*np.linalg.norm(c-t)+angle+.15*abs(span-np.linalg.norm(xyz[0]-xyz[-1]))
+            # Centroids are not joint heads. Trust orientation only for clear,
+            # non-folded strips with a substantial root-to-tip displacement.
+            target=xyz[-1]-xyz[0]; run=np.linalg.norm(target)
+            if part!='breast' and chord>max(.02,.5*span) and run>.5*length:
+                cosine=float(np.clip(axis@target/(chord*run),-1,1))
+                if cosine<-.5:return float('inf')
+                angle+=.5*min(chord,run)*(1-cosine)
+            return np.linalg.norm(a-xyz[0])+.5*np.linalg.norm(c-t)+angle+.15*abs(span-length)
         choices=[q for q in chains if q['part']==part and q['skin']]
-        choice=min(choices,key=score)
-        if not np.isfinite(score(choice)):continue
-        names=choice['skin']; count=len(names)
+        choice=min(choices,key=lambda q:(score(q),q['id']),default=None)
+        if choice is None or not np.isfinite(score(choice)):
+            rejected.append(dict(root=root,part=part,nodes=len(ids),reason='no_compatible_chain'))
+            continue
+        names=choice['skin']; _,length,arc=profiles[choice['id']]
+        # Fade the root influence on the attachment side of the first support
+        # center; single-point strands have no reliable seam direction.
+        if part!='breast' and len(ids)>1 and distance[ids[1]]>.01:
+            first=distance[ids[1]]
+            seam[root]=(a,(centers[ids[1]]-a)/first/min(.035,.5*first))
         for i in ids:
             depth=distance[i]/span if span>1.e-6 else .5
-            u=depth*(count-1); j=int(u); frac=u-j
-            bones={names[j]:1-frac}
-            if frac>0:bones[names[j+1]]=frac
+            bones=_targets(names,arc,depth)
             gain={'hair':.24+.52*depth,'skirt':.15+.48*depth,'breast':.46}[part]
             mapping[i]=(part,[(palette[n],ratio*gain) for n,ratio in bones.items()],side)
-            assignments.append(dict(source=i,name=rows[i]['name'],part=part,root=root,chain=choice['id'],targets=bones,gain=gain))
+            assignments.append(dict(source=i,name=rows[i]['name'],part=part,root=root,chain=choice['id'],targets=bones,gain=gain,
+                                    depth=round(depth,7),chain_mm=round(float(length)*1000,3)))
     # Keep the residual with the exact homologous support bone. No nearest-bone recovery.
     by_vertex=defaultdict(Counter); valid={p:region(p,pos) for p in PARTS}
-    fade=micro_guard(pos,tri)
+    fade=micro_guard(pos,tri);tapered=set()
     for vi,bi,wt in zip(v.tolist(),k.tolist(),w.tolist()):
         if bi not in mapping:continue
         p,pairs,side=mapping[bi]
         if not valid[p][vi] or (p=='breast' and pos[vi,0]*side<=0):continue
+        if bi in seam:
+            origin,direction=seam[bi]
+            factor=max(0.,min(1.,1.+float((binding[vi]-origin)@direction)))
+            if factor<1:tapered.add(vi)
+            wt*=factor
         for dest,coeff in pairs:by_vertex[vi][p,dest]+=wt*coeff*float(fade[vi])
     check(by_vertex,'没有匹配的空间区域：'+str(required))
-    return dict(assignments=assignments,recognized=dict(Counter(labels.values())),required=required,eligible=len(by_vertex),micro_pinned=sum(int(fade[i]==0) for i in by_vertex)),by_vertex
+    return dict(assignments=assignments,recognized=dict(Counter(labels.values())),required=required,eligible=len(by_vertex),
+                mapping='bind_arc_v1',rejected_strands=rejected,root_tapered=len(tapered),
+                micro_pinned=sum(int(fade[i]==0) for i in by_vertex)),by_vertex
 
 
 def split(ref,plan,j,w):
@@ -140,9 +194,35 @@ def split(ref,plan,j,w):
     return np.take_along_axis(jj,order,axis=1),np.take_along_axis(ww,order,axis=1),dict(stats)
 
 
+def _strip_probe(sk,scene,q,used_ids):
+    """Sparse two-way FK: check all other used joints stay at rest, then
+    accumulate just the moving terms (including mixed seam vertices)."""
+    bones=[sk.idx[n] for n in q['skin']]
+    mask=np.isin(scene.b,bones)
+    vertices,local=np.unique(scene.v[mask],return_inverse=True)
+    other=np.setdiff1d(used_ids,bones)
+    root=q['bones'][0]; peaks=[]
+    xyz=sk.bind[[sk.idx[n] for n in q['bones']],:3,3]
+    side=xyz[:,0].mean()
+    # Allow sheets straddling the center line. A wholly contralateral strip
+    # with a clear lateral template, however, is not a valid seam blend.
+    if abs(side)>.04:
+        check((scene.p[vertices,0]*np.sign(side)>=-.04).any(),f"链左右串绑 #{q['id']}")
+    for sign in (-1,1):
+        delta=sk.fk({root:(sign*.07,0.,sign*.035)})[1]-np.eye(4)[:3]
+        check(np.max(np.abs(delta[other]),initial=0)<1e-7,f"链间串扰 #{q['id']}")
+        motion=np.einsum('nij,nj->ni',delta[scene.b[mask]],scene.coeff[mask])
+        displacement=np.column_stack([np.bincount(local.ravel(),weights=c) for c in motion.T])
+        peak=float(np.linalg.norm(displacement,axis=1).max())
+        check(np.isfinite(peak) and peak>1e-9,f"链无有效运动 #{q['id']}")
+        peaks.append(round(peak*1000,6))
+    return dict(chain=q['id'],vertices=len(vertices),peak_mm_neg_pos=peaks)
+
+
 def probes(mesh,chains,required):
     sk=diagnose._Rig(mesh);scene=diagnose._Scene([mesh],sk); results={}
-    used=set(np.array(sk.names)[np.unique(scene.b)]); allowed={n for q in chains if q['part'] in PARTS for n in q['skin']}
+    used_ids=np.unique(scene.b)
+    used=set(np.array(sk.names)[used_ids]); allowed={n for q in chains if q['part'] in PARTS for n in q['skin']}
     check(not {n for n in used if n.startswith('MhBone_') and n not in allowed},'使用未声明物理骨')
     for part in PARTS:
         active=[q for q in chains if q['part']==part and used.intersection(q['skin'])]
@@ -152,6 +232,9 @@ def probes(mesh,chains,required):
         names=sorted(used.intersection(n for q in active for n in q['skin']))
         influence=np.isin(scene.b,[sk.idx[n] for n in names]); vertices=np.unique(scene.v[influence])
         check(len(vertices)>=3 and region(part,scene.p[vertices]).all(),'部位范围异常 '+part)
+        anchors=scene.v[scene.b==sk.idx[ANCHOR[part]]]
+        check(np.isin(vertices,anchors).all(),'物理点缺少支撑骨 '+part)
+        strips=[_strip_probe(sk,scene,q,used_ids) for q in active]
         for q in active:
             if part=='breast':
                 sel=scene.v[np.isin(scene.b,[sk.idx[n] for n in q['skin']])]
@@ -164,6 +247,7 @@ def probes(mesh,chains,required):
         error=abs(diagnose._length(move,scene.a,scene.b_end)/scene.rest-1.)
         check(np.isfinite(error).all() and error.mean()<diagnose.CAPS['mean'] and error.max()<diagnose.CAPS['max'],'部位扰动拉伸超限 '+part)
         results[part]=dict(vertices=len(vertices),chains=[q['id'] for q in active],bones=names,probe_peak_mm=round(1000*float(d[vertices].max()),5),probe_edge_p99=round(float(np.percentile(error,99)),6),probe_edge_max=round(float(error.max()),5))
+        results[part]['strip_probes']=strips
     missing=set(required)-set(results)
     check(results and not missing,'无可用物理或指定部位缺失：'+str(sorted(missing)))
     return results
@@ -290,7 +374,15 @@ def verify(root,mesh,ref,chains,man):
         import manual50
         plan=manual50.manual_plan(pos,ref,chains,required,trace)
         check(np.isin(trace['vertex'],source).all(),'手绘点未参与成品网格')
-    else:plan=build_plan(rows,pos,ref,chains,required,trace,tri)
+    else:
+        rest=None
+        if 'skirt_bake' in man:
+            with np.load(root/'source_map.npz',allow_pickle=False) as z:
+                ids,old=z['moved'],z['original']
+            check(ids.ndim==1 and ids.dtype.kind in 'iu' and len(ids)>0 and ids.min()>=0 and ids.max()<len(pos)
+                  and len(np.unique(ids))==len(ids) and old.shape==(len(ids),3) and np.isfinite(old).all(),'invalid rest map')
+            rest=pos.copy();rest[ids]=old
+        plan=build_plan(rows,pos,ref,chains,required,trace,tri,rest=rest)
     j,w,stats=split(ref,plan,base[:,:8],base[:,8:]);check(np.array_equal(np.column_stack([j,w])[source],mesh.streams[4]),'蒙皮回算不一致')
     if spec.get('manual') is True:manual50.check_transfer(plan,stats,j,w,ref)
     result=report(mesh,chains,plan[0],stats,man['source_sha256'])

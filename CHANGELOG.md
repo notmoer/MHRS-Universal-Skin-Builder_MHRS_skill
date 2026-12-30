@@ -1,5 +1,11 @@
 # CHANGELOG
 
+## 6.0.0-rc.5 — PC & Switch
+
+- 内容补充来源：[GoldenWish239/monster-hunter-modding-skills](https://github.com/GoldenWish239/monster-hunter-modding-skills)（原文档 CC BY 4.0，中文改写与流程适配）。
+- 改进同区模板蒙皮、多层衣片修形、模板物理链匹配及材质依赖回读。新增 `tool.py regress`，比较两次完整输出的资源与动作表现。
+- Improved skinning, layered garment fitting, physics chain mapping and material checks. Compare full builds with `tool.py regress`.
+
 ## 6.0.0-rc.4 — PC & Switch
 
 - 发行版 Skill 内置各自平台的 pl279 十件模板与清单。源码仓库和 Source ZIP 不含模板二进制。

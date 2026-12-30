@@ -151,29 +151,35 @@ def _picture(draw, n, name, a, b, hit):
         draw.text((x+60+i*164,y+225),['XY','ZY'][i],fill='#adbcd8')
 
 
-def _evaluate(skel, fitted, tri, si, li, visualize=False, per_face=None):
+def _posed(skel, pos, j, w, ids):
+    """Use identical quantized LBS for both leg and inter-layer checks."""
     import diagnose
-    pos, _, j, w, _ = fitted
     if len(diagnose.POSES) != 11 or np.any(w.sum(1)!=255) or np.any((w>0).sum(1)>6):
         raise ValueError('unexpected pose set or weights')
-    ids, inv = np.unique(np.vstack([tri[si],tri[li]]), return_inverse=True)
-    fa, fb = np.split(inv.reshape(-1,3), [len(si)])
     v,k = np.nonzero(w[ids])
     src = ids[v]
     bones = skel.palette[j[src,k]]
     coeff = np.column_stack([pos[src],np.ones(len(v))])*(w[src,k,None]/255.)
+    for name, pose in diagnose.POSES.items():
+        transforms = skel.fk(pose)[1]
+        points = np.einsum('nij,nj->ni', transforms[bones], coeff)
+        p = np.column_stack([np.bincount(v, weights=c, minlength=len(ids)) for c in points.T])
+        if not np.isfinite(p).all():
+            raise ValueError('nonfinite posed coordinates')
+        yield name, p
+
+
+def _evaluate(skel, fitted, tri, si, li, visualize=False, per_face=None):
+    pos, _, j, w, _ = fitted
+    ids, inv = np.unique(np.vstack([tri[si],tri[li]]), return_inverse=True)
+    fa, fb = np.split(inv.reshape(-1,3), [len(si)])
     stats = {}
     img = None
     if visualize:
         img = Image.new('RGB',(990,1080),'#101926')
         draw = ImageDraw.Draw(img)
         draw.multiline_text((677,880),'PMX / pl279  |  static LBS\n\nBlue: legs     Teal: skirt\nGold / red: crossing triangles\n\nXY + ZY wireframe projections\nNo physics simulation',fill='#ccd5e3')
-    for i,(name, pose) in enumerate(diagnose.POSES.items()):
-        transforms = skel.fk(pose)[1]
-        points = np.einsum('nij,nj->ni', transforms[bones], coeff)
-        p = np.column_stack([np.bincount(v, weights=c, minlength=len(ids)) for c in points.T])
-        if not np.isfinite(p).all():
-            raise ValueError('nonfinite posed coordinates')
+    for i,(name,p) in enumerate(_posed(skel,pos,j,w,ids)):
         a,b = p[fa],p[fb]
         hit = pairs(a,b)
         if per_face is not None:

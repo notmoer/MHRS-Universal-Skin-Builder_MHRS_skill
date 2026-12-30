@@ -1,5 +1,6 @@
 """Read the fixed NSW pl279 CHAIN48 topology. JCNS21 is opaque, SHA256 only."""
 import hashlib
+import math
 import struct
 
 import pak_io
@@ -36,8 +37,21 @@ def _check_mesh(ref):
             or ref.full_to_skin != {bone: i for i, bone in enumerate(palette)}
             or ref.skin_bone_names != [names[i] for i in palette]):
         raise ValueError('pl279 MESH bone map or skin palette mismatch')
-    parents, _, _ = rig.skeleton(ref)  # includes graph and bind validation
-    return parents
+    parents, world, _ = rig.skeleton(ref)  # includes graph and bind validation
+    return parents, world
+
+
+def _check_path(group, bones, positions):
+    # Independent design check for this pinned template only: within each
+    # group the recorded name suffixes are contiguous, not palette indices.
+    # Never infer the actual hierarchy or anchor from this naming convention.
+    end = _ENDS[group]
+    if bones != [f'MhBone_{n}' for n in range(end-len(bones)+1, end+1)]:
+        raise ValueError(f'CHAIN48 group {group}: ordered parent path mismatch')
+    for a, b in zip(positions, positions[1:]):
+        step = math.dist(a, b)
+        if not math.isfinite(step) or step <= 1e-8:
+            raise ValueError(f'CHAIN48 group {group}: invalid bind segment')
 
 
 def _groups(chain):
@@ -73,7 +87,7 @@ def decode(ref, chain: bytes, jcns: bytes, backend='auto', audit=None) -> list[d
                                 ('JCNS21', jcns, JCNS_SHA256)):
         if not isinstance(blob, (bytes, bytearray)) or hashlib.sha256(blob).hexdigest() != digest:
             raise ValueError(f'pl279 {label} SHA256 mismatch')
-    parents = _check_mesh(ref)
+    parents, world = _check_mesh(ref)
     used = set()
     result = []
     import local_chain
@@ -90,6 +104,7 @@ def decode(ref, chain: bytes, jcns: bytes, backend='auto', audit=None) -> list[d
         bones.reverse()
         if index < 0 or ref.bone_names[index] != _PARENTS[i]:
             raise ValueError(f'CHAIN48 group {i}: parent/node count mismatch')
+        _check_path(i, bones, world[[ref.name_to_idx[n] for n in bones], :3, 3])
         parent = ref.bone_names[index]
         skin = [b for b in bones if ref.name_to_idx[b] in ref.full_to_skin]
         if not skin or skin != [b for b in bones if b not in _UNSKINNED]:

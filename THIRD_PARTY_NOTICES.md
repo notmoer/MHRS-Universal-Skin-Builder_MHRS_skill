@@ -1,5 +1,7 @@
 # 第三方与来源清单 / Third-party notices
 
+**内容补充来源 / Supplementary source**：[GoldenWish239/monster-hunter-modding-skills](https://github.com/GoldenWish239/monster-hunter-modding-skills) · Monster Hunter Modding Skills by GoldenWish239 · [CC BY 4.0](https://creativecommons.org/licenses/by/4.0/)。部分方法经中文改写并适配到 MHRS pl279 流程。Selected guidance was translated and adapted for MHRS pl279. This does not imply endorsement or license third-party game assets.
+
 |范围|来源与分发说明|
 |---|---|
 |项目自有程序与文档|GNU GPL version 3 only，随附完整 LICENSE。保留已有署名及修改声明。|

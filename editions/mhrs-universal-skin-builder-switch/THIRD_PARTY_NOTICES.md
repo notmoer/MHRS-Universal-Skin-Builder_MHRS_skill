@@ -12,3 +12,5 @@
 No blanket permission to redistribute user or game assets is granted by the software license. Verify the provenance of inherited code and reference data before public distribution.
 
 Motion uses external SciPy (BSD-3-Clause) and Lua 5.4 (MIT). Neither is bundled.
+
+**方法来源与改编声明**：Monster Hunter Modding Skills（用户提供的 `monster-hunter-modding-skills-main.zip`，SHA-256 `91705435b8902ec76489bdbf8b5c6fcc852dd42a3caf2320beb69bfbbd224f72`）。原文档 [CC BY 4.0](https://creativecommons.org/licenses/by/4.0/)。本版将核心 binding、paired-geometry、offline-audit、iteration、fluffy 和 Rise rig-and-skin、layered-clothing、materials、chain 的方法中文改写并适配到 pl279 双端流程，非原作者背书。该署名与许可仅涉及文档来源，不授予游戏资源或第三方工具再分发权。

@@ -19,7 +19,12 @@ def adjacent(roots, faces, weights, rigid, joints):
         w=Counter()
         for b,v in weights[i]:
             if b in roots: w[roots[b]]+=v
-        if w and max(w.values())>=.35: return max(w,key=w.get)
+        # A tied seam is not evidence for either strip. PMX influence order
+        # must not determine which links become eligible.
+        if w:
+            top=max(w.values())
+            if top>=.35 and sum(top-x<=1e-6 for x in w.values())==1:
+                return max(w,key=w.get)
     owner={i:root(i) for i in set(faces)}
     edges=defaultdict(set); ties=defaultdict(set)
     for j in range(0,len(faces),3):

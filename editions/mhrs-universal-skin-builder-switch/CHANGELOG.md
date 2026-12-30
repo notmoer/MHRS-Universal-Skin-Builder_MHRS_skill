@@ -1,5 +1,12 @@
 # CHANGELOG
 
+## 6.0.0-rc.5—switch — 蒙皮、多层衣物与成品回归 / Skinning, layered garments and package regression
+
+- 同区近面重心转移与核回退；补充调色表、权重剪枝、映射与完整变换检查。
+- 模板物理按绑定弧长匹配并校验双向扰动。裙面修形保护内衬、反向面与共位点，逐姿态回读。
+- 增强同目录贴图选择与分通道缩放；核对 MESH/MDF/TEX 依赖、候选落点和清单摘要。
+- `tool.py regress` 对照两个完整输出；保持实机未验证。旧版输出仅用于对照，升级时重新构建。
+
 ## 6.0.0-rc.4—switch
 
 - 发行版 Skill 内置 NSW pl279 十件模板和 SHA-256 清单，统一使用 `tool.py`，制作说明合为三份。Source 不含模板，保留独立 Motion 与测试。

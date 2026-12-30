@@ -1,8 +1,10 @@
 # MHRS Universal Skin Builder · PC / Steam
 
-**6.0.0-rc.4—PC | PC / Steam** ・ 资源 `natives/STM/`，贴图 `BC7-linear`。PC：优先使用散件 ZIP（根目录 natives/STM/），交给兼容 MHRS 的 PC 模组管理器。PAK 为独立校验及兼容加载器备选，不能直接当作 NS 补丁包。 不自动安装。
+**6.0.0-rc.5—PC | PC / Steam** ・ 资源 `natives/STM/`，贴图 `BC7-linear`。PC：优先使用散件 ZIP（根目录 natives/STM/），交给兼容 MHRS 的 PC 模组管理器。PAK 为独立校验及兼容加载器备选，不能直接当作 NS 补丁包。 不自动安装。
 
 将带骨骼、相对路径贴图齐全的人形 PMX 转为《怪物猎人崛起：曙光》女性公会十字 `f/pl279` 外观。按目标游戏选包，不能跨平台改名混用。发行版 **Skill** 内置 pl279 十件模板与校验清单；**Source** 及仓库检出不含游戏二进制，需指定同端模板。无需独立 Lua，不自动安装。
+
+同条件比较两次完整输出：`python -B tool.py regress 旧输出根 新输出根`。它不会安装 MOD。检查说明和判定范围见 [制作与排障 §5](GUIDE.md)。
 
 ## 快速开始 / Quick start
 

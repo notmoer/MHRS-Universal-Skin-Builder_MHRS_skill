@@ -5,6 +5,7 @@ from pathlib import Path
 from core.hashutil import sha_bytes,sha_file
 from core.gate import evaluate
 import pak_io
+import release_guard as guard
 
 PLATFORM='NSW'
 EDITION='—switch'
@@ -56,6 +57,8 @@ def template_path(value=None):
 
 def containers(pak,archive,manifest):
     paths=manifest['files']; must(0<len(paths)<=256,'empty or excessive resources')
+    guard.destinations(paths)
+    must(all(f.is_file() and not f.is_symlink() for f in (pak,archive)),'regular container files required')
     index={}
     for name in paths:
         must(name.startswith(PREFIX) and '\\' not in name and ':' not in name and '..' not in name and Path(name).as_posix()==name,'full NSW path required')
@@ -63,6 +66,7 @@ def containers(pak,archive,manifest):
     out={}; size=pak.stat().st_size
     must(size<800*1024**2,'PAK too large')
     with pak.open('rb') as f, zipfile.ZipFile(archive) as z:
+        guard.entries(z)
         must(len(z.namelist())==len(paths) and set(z.namelist())==set(paths),'ZIP paths mismatch')
         magic,version,count,res=struct.unpack('<4sIII',f.read(16)); must((magic,version,count,res)==(b'KPKA',4,len(paths),0),'PAK header')
         rows=[struct.unpack('<6Q',f.read(48)) for _ in paths]; offset=f.tell()
@@ -81,7 +85,7 @@ def verify(root,template,preview,backend='auto'):
     import numpy as np, geometry, surface, diagnose
     from mesh_v4 import V4Mesh
     from PIL import Image
-    man=json.loads((root/'manifest.json').read_text('utf-8'))
+    man=guard.manifest(root)
     must(man.get('platform')==PLATFORM and man.get('texture_layout')==LAYOUT,'成品平台或贴图格式不匹配：'+PLATFORM)
     must(man['physics'] in ('stable','template') and man['slot']=='pl279','manifest mode')
     physical=man['physics']=='template';extra=set();physics=None
@@ -114,7 +118,9 @@ def verify(root,template,preview,backend='auto'):
         key=struct.unpack_from('<H',m.b,m.offs['materials']+2*i)[0]
         offset=struct.unpack_from('<Q',m.b,m.offs['strings']+8*key)[0]
         must(m.b[offset:].split(b'\0',1)[0].decode('utf8')==mat['name'],'mesh/MDF material name')
-    atlases=surface.decode(blobs); must(len(atlases)==m.mat_count,'atlas count')
+    import material_audit
+    atlases,materials=material_audit.verify(blobs,template,m,man)
+    must(len(atlases)==m.mat_count and materials['ok'] and materials['status']=='PASS','atlas audit')
     trace=root/'source_map.npz'; must(sha_file(trace)==man['source_map'],'source mapping changed')
     with np.load(trace,allow_pickle=False) as z:
         m.source_vertices=z['vertices']; fi=z['faces']
@@ -157,8 +163,11 @@ def verify(root,template,preview,backend='auto'):
     motion=(skin_ok and test['poses_ok'] and len(test['poses'])==11 and all(v['ok'] for v in test['poses'].values()))
     st=dict(physics_mode='stable',physics_status='NOT_APPLICABLE',structure_status='PASS',skin_status='PASS' if skin_ok else 'FAIL',material_status='PASS',motion_status='PASS' if motion else 'FAIL',preview_status='PASS' if test['preview_ok'] else 'FAIL',deformation_pass=bool(test['ok'] and skin_ok),runtime='UNVERIFIED')
     if physical:st.update(physics_mode='template',require_physics=True,physics_status='PASS' if physics['ok'] else 'FAIL')
+    st['material_status']=materials['status']
     gate=evaluate(st)
-    return dict(ok=gate['ok'],platform=PLATFORM,texture_layout=LAYOUT,gate=gate,runtime='UNVERIFIED',diagnostics=test,bones=bones,physics=physics,files=len(blobs),triangles=faces,vertices=m.nverts,pak_sha256=sha_file(pak),zip_sha256=sha_file(archive))
+    integrity=dict(status='PASS',manifest_sha256=sha_file(root/'manifest.json'),
+                   unique_destinations=len(blobs),prefix=PREFIX,installed_conflicts='NOT_CHECKED')
+    return dict(ok=gate['ok'],platform=PLATFORM,texture_layout=LAYOUT,gate=gate,runtime='UNVERIFIED',diagnostics=test,bones=bones,physics=physics,materials=materials,integrity=integrity,files=len(blobs),triangles=faces,vertices=m.nverts,pak_sha256=sha_file(pak),zip_sha256=sha_file(archive))
 
 
 def main():

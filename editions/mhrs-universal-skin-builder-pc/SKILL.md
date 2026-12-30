@@ -1,8 +1,8 @@
 ---
 name: mhrs-universal-skin-builder-pc
-description: 仅制作 PC / Steam 外观。精简不同性别、体型人形 PMX 的源骨映射，对齐并重绑女性公会十字 f/pl279 模板；不改原模型。将完整人形 PMX 或带贴图 ZIP 转为 STM 女性公会十字 pl279 外观。支持腰臀接缝和大腿与袜口绑定断层修复、裙腿多姿态相交检查与局部修形、静态、自动局部物理和 Blender 手绘回传，离线验证，不安装。
+description: 仅制作 PC / Steam 外观。精简不同性别、体型人形 PMX 的源骨映射，对齐并重绑女性公会十字 f/pl279 模板；不改原模型。将完整人形 PMX 或带贴图 ZIP 转为 STM 女性公会十字 pl279 外观。支持腰臀接缝和大腿与袜口绑定断层修复、裙腿多姿态相交检查与局部修形、静态、自动局部物理和 Blender 手绘回传，含多层衣片保护、蒙皮投影、物理链弧长匹配、材质依赖和双容器回归；离线验证，不安装。
 ---
-# MHRS Universal Skin Builder 6.0.0-rc.4—PC
+# MHRS Universal Skin Builder 6.0.0-rc.5—PC
 
 只输出 PC / Steam，资源前缀 natives/STM/，TEX.28 使用 BC7-linear。用户需要另一个平台请使用对应技能，不得通过仅改名、替换目录来跨端。请核对 manifest.platform、verification.platform、贴图及 PAK 全路径哈希。
 
@@ -36,6 +36,15 @@ description: 仅制作 PC / Steam 外观。精简不同性别、体型人形 PMX
 3. **没有该部件，跳过专项** → 仅在用户确认后换新目录追加 `--seam-action skip`。保留模型、已选物理及已有配对的验证；缺失的袜口、关联膝带分区和碰撞不制作。`SKIPPED` 不是通过，`tool.py legs` 返回 2。不要把它写成静态 `--choice 3`。
 
 二次选项与制作方式是不同问题。未回答二次问题时停止，不创建成品。非交互环境保留第一次报告，用新目录重跑；禁止预先设置默认导出。普通入口看到 `leg_review.status=OFFLINE_PASS` 后再核对 `tool.py legs --both`。`leg_collision` 单独记录碰撞结果，`NO_PAIR` 不是零穿模。旧 Motion 仅在 Source 内提供，不要在普通制模中调用。
+
+## 每次转换与版本复验
+
+制作时按 [制作与排障 §5](GUIDE.md) 在对应阶段核对，不要等到打包后才查：
+
+- 绑定：先查同侧同区、调色表及 `template_binding` 投影/回退和剪枝，不以骨名相似代替骨链证据。
+- 衣物与物理：分开记录 `leg_review`、`leg_collision.layer_guard`、`physics.active`、实际应用的 `skirt_bake`。拒绝的试算不能算成品改善。手绘和静态不擅自执行自动分配。
+- 材质与输出：核对 `verification.json` 的 `materials`、`integrity` 与门禁；列明未验证外部引用、安装冲突和实机状态。合集仅用于交接，不是安装根。
+- 有同输入旧版时，分别独立回读后执行 `python -B tool.py regress 旧输出根 新输出根`。只要单姿态恶化、物理部位丢失或证据不可比，就保留旧版，先排查差异。无基线时明确写未做跨版比较。
 
 ## 每次异常先查原因再修复
 

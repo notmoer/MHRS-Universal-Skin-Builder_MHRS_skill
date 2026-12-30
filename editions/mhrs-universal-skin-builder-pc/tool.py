@@ -175,7 +175,7 @@ def main():
     commands = {
         'build': 'run_pipeline', 'verify': 'verify_output', 'skirt': 'run_skirt',
         'doctor': 'doctor', 'reports': 'check_reports', 'template': template_main,
-        'inspect': inspect_main, 'legs': legs_main, 'bug': bug_main,
+        'inspect': inspect_main, 'legs': legs_main, 'bug': bug_main, 'regress': 'release_guard',
     }
     parser = argparse.ArgumentParser(description=__doc__, allow_abbrev=False)
     parser.add_argument('command', choices=commands, help='Use COMMAND --help for options.')

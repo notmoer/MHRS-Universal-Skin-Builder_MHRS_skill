@@ -2,7 +2,7 @@
 
 [English](README_EN.md) · 简体中文
 
-[**下载 v6.0.0-rc.4**](https://github.com/notmoer/MHRS-Universal-Skin-Builder_MHRS_skill/releases/tag/v6.0.0-rc.4) · PC / Steam · Switch / NSW
+[**下载 v6.0.0-rc.5**](https://github.com/notmoer/MHRS-Universal-Skin-Builder_MHRS_skill/releases/tag/v6.0.0-rc.5) · PC / Steam · Switch / NSW
 
 ## 项目介绍 / Overview
 
@@ -47,7 +47,7 @@ python -B tool.py verify --root output/demo01 --json output/demo01/recheck.json
 
 Automatic builds retain template physics and local mesh corrections without a separate Lua script. Unverified or skipped seams are not passes. Use either the PAK or the loose-file ZIP after offline validation, not both.
 
-## 当前版本局限 / Limitations in v6.0.0-rc.4
+## 当前版本局限 / Limitations in v6.0.0-rc.5
 
 - **槽位与格式 / Slot and format** — 仅支持女性公会十字 `pl279`。不直接导入 FBX、VRM 或普通 `.blend`；回传仅接受本工具导出的工程。<br>
   Only the female Guild Cross slot (`pl279`) is supported. FBX, VRM and arbitrary Blender files are not direct inputs. Only projects exported by this tool can be resumed.

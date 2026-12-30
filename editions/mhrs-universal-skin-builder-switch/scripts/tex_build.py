@@ -3,37 +3,53 @@ from collections import defaultdict
 from pathlib import Path
 import math
 import re
+import unicodedata
 
 import numpy as np
 from PIL import Image, ImageChops
 
 
 SUFFIXES = {
-    'N': ('n', 'normal', 'nrm', 'normalmap'), 'ALP': ('alp', 'alpha', 'opacity'),
+    'N': ('n', 'normal', 'nrm', 'normalmap', '法线', '法線'),
+    'ALP': ('alp', 'alpha', 'opacity', 'alphamap', '不透明度'), 'NRMR': ('nrmr',),
     'R': ('roughness', 'rough', 'r','粗糙度'), 'EMI': ('emi', 'emissive', 'emission', 'e','自发光'),
     'GLOSS': ('gloss','glossiness','smoothness','光滑度'),
     'CMM': ('cmm', 'colormask', 'mask'), 'MRA': ('mra',), 'ORM': ('orm',), 'RMA': ('rma',),
 }
+ROUGHNESS = ('R','MRA','ORM','RMA','GLOSS','NRMR')
+BASE = re.compile(r'[_ .-](?:albedo|base[_ .-]?colou?r|albd|diffuse|diff|d|漫反射|基础色)$')
 EXT = {'.png', '.jpeg', '.jpg', '.bmp', '.tga', '.dds', '.webp', '.tif', '.tiff'}
 NEUTRAL = {'ALBD': (255,255,255,255), 'ALP': (255,255,255,255),
            'NRMR': (128,128,255,192), 'EMI': (0,0,0,255), 'CMM': (0,0,0,255)}
 
 
-def safe_path(root, text):
-    import unicodedata
+def _norm(s):
+    return unicodedata.normalize('NFC', s).casefold()
+
+
+def _directory(path, cache):
+    if path not in cache:
+        if not path.is_dir():
+            raise ValueError('missing PMX texture directory: '+path.name)
+        entries = defaultdict(list)
+        for p in sorted(path.iterdir()):
+            entries[_norm(p.name)].append(p)
+        cache[path] = entries
+    return cache[path]
+
+
+def safe_path(root, text, cache=None):
+    cache = {} if cache is None else cache
     text = text.replace('\\', '/')
     parts = Path(text).parts
     if not parts or ':' in text or '\0' in text or text.startswith('/') or '..' in parts:
         raise ValueError(f'unsafe PMX texture path: {text!r}')
     p = root
     for part in parts:
-        entry = p / part
-        if not entry.exists():
-            norm=lambda s:unicodedata.normalize('NFC',s).casefold()
-            matches = [x for x in p.iterdir() if norm(x.name)==norm(part)]
-            if len(matches) != 1:
-                raise ValueError(f'missing/ambiguous PMX texture: {text!r}')
-            entry = matches[0]
+        matches = _directory(p, cache).get(_norm(part), ())
+        if len(matches) != 1:
+            raise ValueError(f'missing/ambiguous PMX texture: {text!r}')
+        entry = matches[0]
         if entry.is_symlink() or not entry.resolve().is_relative_to(root):
             raise ValueError(f'unsafe PMX texture path: {text!r}')
         p = entry
@@ -42,31 +58,41 @@ def safe_path(root, text):
     return p
 
 
-def _maps(root, src):
-    stem = re.sub(r'[_ .-](albedo|basecolor|albd|diffuse|diff|d)$', '', src.stem.casefold())
+def _maps(root, src, cache=None):
+    cache = {} if cache is None else cache
+    stem = BASE.sub('', _norm(src.stem))
     found = defaultdict(list)
-    for p in sorted(src.parent.iterdir()):
-        if p == src or p.suffix.lower() not in EXT:
-            continue
-        key = re.split(r'[_ .-]', p.stem.casefold())[-1]
-        if p.stem.casefold()[:-len(key)-1] != stem:
-            continue
-        for kind, names in SUFFIXES.items():
-            if key in names:
-                found[kind].append(safe_path(root, str(p.relative_to(root))))
-    return {k: v[0] for k, v in found.items() if len(v) == 1}, [k for k, v in found.items() if len(v) > 1]
+    for paths in _directory(src.parent, cache).values():
+        for p in paths:
+            if p == src or p.suffix.lower() not in EXT:
+                continue
+            name = _norm(p.stem)
+            if not name.startswith(stem) or name[len(stem):len(stem)+1] not in ('_', ' ', '.', '-'):
+                continue
+            key = re.sub(r'[_ .-]', '', name[len(stem)+1:])
+            for kind, names in SUFFIXES.items():
+                if key in names:
+                    found[kind].append(p)
+    maps = {k: safe_path(root, str(v[0].relative_to(root)), cache) for k, v in found.items() if len(v)==1}
+    return maps, sorted(k for k, v in found.items() if len(v)>1)
 
 
 def _read(path, wh, mode):
     with Image.open(path, formats=('BMP','PNG','JPEG','TGA','DDS','WEBP','TIFF','GIF')) as im:
         if im.width * im.height > 33554432:
             raise ValueError(f'oversized image: {path.name}')
+        if mode == 'NRMR':
+            # RGBA resizing normally premultiplies by alpha. Here A is roughness.
+            if 'A' not in im.getbands():
+                raise ValueError('NRMR requires a roughness alpha channel: '+path.name)
+            return Image.merge('RGBA', [p.resize(wh, Image.Resampling.LANCZOS)
+                                        for p in im.convert('RGBA').split()])
         return im.convert(mode).resize(wh, Image.Resampling.LANCZOS)
 
 
 def _inputs(data, root):
     paths = data['textures']
-    cache = {}
+    cache, dirs = {}, {}
     for mi, mat in enumerate(data['materials']):
         count = mat['face_vertex_count']
         if count < 0 or count % 3:
@@ -77,8 +103,8 @@ def _inputs(data, root):
         if not -1 <= ti < len(paths):
             raise ValueError('invalid PMX texture index')
         if ti not in cache:
-            src = safe_path(root, paths[ti]) if ti >= 0 else None
-            maps, ambiguous = _maps(root, src) if src else ({}, [])
+            src = safe_path(root, paths[ti], dirs) if ti >= 0 else None
+            maps, ambiguous = _maps(root, src, dirs) if src else ({}, [])
             cache[ti] = src, maps, ambiguous
         src, maps, ambiguous = cache[ti]
         diffuse = np.asarray(mat['diffuse'], dtype=float)
@@ -134,8 +160,8 @@ def layout(data, pmx, channels, size):
     cur = 0
     for mi, count, src, rgba, maps, ambiguous in _inputs(data, root):
         pm=data['materials'][mi];power=pm.get('spec_strength',0);fallback=None
-        rough_source=next((c for c in ('R','MRA','ORM','RMA','GLOSS') if c in maps),None)
-        if not rough_source and data.get('infer_roughness') and not set(ambiguous).intersection({'R','MRA','ORM','RMA','GLOSS'}):
+        rough_source=next((c for c in ROUGHNESS if c in maps),None)
+        if not rough_source and data.get('infer_roughness') and not set(ambiguous).intersection(ROUGHNESS):
             if math.isfinite(power) and 0<power<=10000 and max(pm.get('specular',[0]))>0:
                 fallback=round(255*math.sqrt(2/(power+2)))
         eye_policy = _eye_policy(pm['name'], src)
@@ -156,6 +182,8 @@ def layout(data, pmx, channels, size):
         rec = dict(material=mi, name=data['materials'][mi]['name'], slot=sl, faces=count,
                    source=str(src.relative_to(root)) if src else None, diffuse=rgba,
                    optional={k:str(p.relative_to(root)) for k,p in maps.items()},
+                   normal='N' if 'N' in maps else 'NRMR' if 'NRMR' in maps else 'neutral',
+                   roughness_alternates=[k for k in ROUGHNESS if k in maps and k!=rough_source],
                    roughness=rough_source or ('approx_specular' if fallback is not None else 'neutral'),roughness_u8=fallback,
                    ambiguous=ambiguous, unmatched=sorted(set(SUFFIXES)-maps.keys()-set(ambiguous)))
         report.append(rec)
@@ -250,14 +278,18 @@ def _tile(info, ch):
             _clean_eye(result, info)
         return result
     if ch == 'NRMR':
-        result = Image.new('RGBA', wh, NEUTRAL[ch])
+        mode = next((k for k in ROUGHNESS if k in maps), None)
+        packed = 'NRMR' in maps and ('N' not in maps or mode=='NRMR')
+        result = _read(maps['NRMR'], wh, 'NRMR') if packed else Image.new('RGBA', wh, NEUTRAL[ch])
+        rough = result.getchannel('A')
         if 'N' in maps:
             result.paste(_read(maps['N'], wh, 'RGB'))
-        rough = Image.new('L', wh, NEUTRAL[ch][3] if info.get('pmx_rough') is None else info['pmx_rough'])
-        for mode in ('R', 'MRA', 'ORM', 'RMA','GLOSS'):
-            if mode in maps:
-                rough = ImageChops.invert(_read(maps[mode],wh,'L')) if mode=='GLOSS' else _read(maps[mode], wh, 'RGB').getchannel(mode.index('R'))
-                break
+        if mode == 'GLOSS':
+            rough = ImageChops.invert(_read(maps[mode],wh,'L'))
+        elif mode and mode != 'NRMR':
+            rough = _read(maps[mode], wh, 'RGB').getchannel(mode.index('R'))
+        elif not mode and info.get('pmx_rough') is not None:
+            rough = Image.new('L', wh, info['pmx_rough'])
         result.putalpha(rough)
         return result
     return _read(maps[ch], wh, 'RGB').convert('RGBA') if ch in maps else Image.new('RGBA', wh, NEUTRAL[ch])
@@ -269,7 +301,7 @@ def atlas(bucket, size, ch, base=None):
     if ch == 'ALP':
         # Mode 6 shares A's endpoint LSB across RGBA. A=255 turns red 0 into 1.
         return Image.merge('RGBA', [base.getchannel('A')]*4)
-    keys = {'N','R','MRA','ORM','RMA','GLOSS'} if ch == 'NRMR' else {ch}
+    keys = {'N', *ROUGHNESS} if ch == 'NRMR' else {ch}
     if ch != 'ALBD' and not any(keys.intersection(t['maps']) or (ch=='NRMR' and t.get('pmx_rough') is not None) for t in bucket):
         return Image.new('RGBA', (8,8), NEUTRAL[ch])
     result = Image.new('RGBA', (size,size), NEUTRAL[ch])

@@ -50,6 +50,13 @@ def summary(root):
         result['attempts'].append([t.get('strategy'),len(t['failures']) if 'failures' in t else None])
     if stage=='PUBLISH' and p.get('ok') and p.get('publishable'):
         v=load(root,'verification.json'); diag=v.get('diagnostics',{});gate=v.get('gate',{})
+        manifest=root/'candidate'/'manifest.json'
+        if 'integrity' in p or 'integrity' in v or (manifest.is_file() and not manifest.is_symlink() and 'material_plan' in load(root/'candidate','manifest.json')):
+            integrity=v.get('integrity') or {}; materials=v.get('materials') or {}
+            if (integrity!=p.get('integrity') or integrity.get('status')!='PASS' or
+                    not manifest.is_file() or manifest.is_symlink() or digest(manifest)!=integrity.get('manifest_sha256') or
+                    materials!=p.get('materials') or materials.get('status')!='PASS' or not materials.get('ok')):
+                add('ASSET_CONFLICT','材质或清单证据不一致，停止交付并复验。')
         poses=diag.get('poses',{}); probes=diag.get('articulation',{})
         if not (v.get('ok') and gate.get('publishable') and gate.get('ok') and
                 diag.get('poses_ok') and len(poses)==11 and all(x.get('ok') for x in poses.values()) and

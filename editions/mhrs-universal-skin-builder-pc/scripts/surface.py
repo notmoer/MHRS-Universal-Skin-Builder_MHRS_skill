@@ -1,5 +1,6 @@
 """PMX surface conversion for a supplied pl279 MDF2.23 shader template."""
 from pathlib import Path
+from hashlib import sha256
 import re
 import struct
 
@@ -44,8 +45,8 @@ def _hash(text, encoding='utf-16le'):
 
 
 def _parse(blob, template=False):
-    _check(len(blob) >= 576 and blob[:4] == b'MDF\0' and struct.unpack_from('<H', blob, 6)[0] == 7,
-           'expected seven pl279 MDF materials')
+    _check(len(blob) >= 576 and blob[:16] == struct.pack('<4sHHQ', b'MDF\0',1,7,0),
+           'expected pl279 MDF2.23 header v1, seven materials')
     rows = [MAT.unpack_from(blob, 16+80*i) for i in range(7)]
     tex = 576
     prop = tex + 32*sum(r[4] for r in rows)
@@ -89,6 +90,9 @@ def _parse(blob, template=False):
             p, wh, ah, offset, count, flag = PROP.unpack_from(blob, prop)
             key = label(p, wh, ah)
             _check(count and offset % 4 == 0 and offset+count*4 <= nbytes, 'invalid MDF property '+key)
+            if key.casefold() == 'usenrrt':
+                _check(count == 1 and struct.unpack_from('<f',blob,data+offset)[0] == 0.0,
+                       'unsupported UseNRRT for NRMR: '+name)
             props.append((key,offset,count,flag))
             prop += 24
         materials.append(dict(name=name, shader=shader, flags=flags, mmtr=shader_path,
@@ -135,15 +139,9 @@ def _repack(header, materials, model_id):
     return bytes(b)
 
 
-def build(data, pmx, template, model_id, size):
-    _check(re.fullmatch('[0-9a-fA-F]{12}', model_id), 'invalid model id')
-    _check(isinstance(size,int) and 8 <= size <= tex_io.LIMIT and not size & (size-1), 'invalid atlas size')
-    raw = (Path(template)/Path(MDF).name).read_bytes()
-    materials = _parse(raw, template=True)
+def ordered_materials(raw, m):
     # MDF order need not match MESH (link by name, not by list position).
-    from mesh_v4 import V4Mesh
-    m=V4Mesh((Path(template)/'f_wst279.mesh.2109148288').read_bytes())
-    by_name={row['name']:row for row in materials}
+    by_name={row['name']:row for row in _parse(raw, template=True)}
     materials=[]
     for i in range(m.mat_count):
         key=struct.unpack_from('<H',m.b,m.offs['materials']+2*i)[0]
@@ -152,6 +150,16 @@ def build(data, pmx, template, model_id, size):
         _check(label in by_name,'template MESH/MDF mismatch: '+label)
         materials.append(by_name.pop(label))
     _check(not by_name,'unused MDF template materials')
+    return materials
+
+
+def build(data, pmx, template, model_id, size):
+    _check(re.fullmatch('[0-9a-fA-F]{12}', model_id), 'invalid model id')
+    _check(isinstance(size,int) and 8 <= size <= tex_io.LIMIT and not size & (size-1), 'invalid atlas size')
+    raw = (Path(template)/Path(MDF).name).read_bytes()
+    from mesh_v4 import V4Mesh
+    m=V4Mesh((Path(template)/'f_wst279.mesh.2109148288').read_bytes())
+    materials=ordered_materials(raw,m)
     model_id = model_id.lower()
     files = {MDF: _repack(raw[:16], materials, model_id)}
     _parse(files[MDF])
@@ -181,13 +189,18 @@ def build(data, pmx, template, model_id, size):
             for info in bucket if 'eye_audit' in info]
     report['eye_cleanup'] = dict(encoding='ALP_RGBA_equal', tiles=eyes,
                                  cleared_pixels=sum(t['cleared_pixels'] for t in eyes))
+    report['material_plan'] = dict(size=size, template_sha256=sha256(raw).hexdigest(),
+        mdf_sha256=sha256(files[MDF]).hexdigest(),
+        slot_faces=[int((slots==i).sum()) for i in range(len(materials))],
+        textures={a['path']:dict(size=a['size'],sha256=sha256(files[a['path']]).hexdigest())
+                  for a in report['atlases']})
     return files, uv, slots, report
 
 
-def decode(files):
+def decode(files, model_id=None, inventory=None):
     """Resolve only the generated MDF's bindings. No source files are consulted."""
     _check(MDF in files, 'missing pl279 MDF')
-    result, model_id = [], None
+    result, expected = [], set()
     for sl, mat in enumerate(_parse(files[MDF])):
         for key, ch in CHANNELS.items():
             path = mat['refs'][key][0]
@@ -195,13 +208,25 @@ def decode(files):
                 match = re.fullmatch(r'textures/pl279/([0-9a-f]{12})/s0_ALBD\.tex', path)
                 _check(match, 'invalid MDF texture namespace')
                 model_id = match[1]
-            _check(path == _path(model_id, sl, ch), 'MDF slot/channel mismatch')
-            _check(path+'.28' in files, 'missing texture '+path)
-            img = tex_io.decode(files[path+'.28'], 99 if ch == 'ALBD' else 98, ch in ('ALBD','ALP'))
+            _check(path == _path(model_id, sl, ch), f'MDF slot/channel mismatch: {sl}/{key}: {path}')
+            target = path+'.28'
+            expected.add(target)
+            _check(target in files, f'{MDF}: {sl}/{key} missing texture {target}')
+            fmt = 99 if ch == 'ALBD' else 98
+            try:
+                img = tex_io.decode(files[target], fmt, ch in ('ALBD','ALP'))
+            except ValueError as exc:
+                raise ValueError(f'{target}: {exc}') from exc
+            wh = img.shape[1::-1] if ch in ('ALBD','ALP') else img
+            if inventory is not None:
+                inventory[target] = dict(slot=sl, semantic=key, channel=ch, fmt=fmt, size=list(wh),
+                                         mips=max(wh).bit_length(), sha256=sha256(files[target]).hexdigest())
             if ch == 'ALBD':
+                _check(img[...,3].min()==255, 'nonopaque BaseDielectricMap: '+target)
                 result.append(img)
                 dims = img.shape[:2]
             elif ch == 'ALP':
+                _check(all((img[...,i]==img[...,0]).all() for i in (1,2,3)), 'AlphaMap channel mismatch: '+target)
                 if img.shape[:2] == dims:
                     result[-1][...,3] = img[...,0]
                 else:
@@ -209,4 +234,6 @@ def decode(files):
                     result[-1][...,3] = 255
             else:
                 _check(img in (dims[::-1], (8,8)), 'packed map dimensions')
+    extra = {p for p in files if p.casefold().startswith('textures/')} - expected
+    _check(not extra, 'unreferenced texture: '+str(sorted(extra)[:3]))
     return result

@@ -109,7 +109,7 @@ def parse_choice(text):
             '不带物理骨骼':'static','无物理成品':'static','static':'static','stable':'static'}.get(text.strip().lower(),'ask')
 
 def main():
-    ap=argparse.ArgumentParser(allow_abbrev=False,description='精简源骨、对齐并重绑女性 pl279 模板 · 6.0.0-rc.4—switch 高密度 PMX → MHRS NSW 女性 pl279：自动减面 / 静态 / 模板物理')
+    ap=argparse.ArgumentParser(allow_abbrev=False,description='精简源骨、对齐并重绑女性 pl279 模板 · 6.0.0-rc.5—switch 高密度 PMX → MHRS NSW 女性 pl279：自动减面 / 静态 / 模板物理')
     ap.add_argument('--decimate',choices=('if_needed','never','always'),help='默认超过预算才减面')
     ap.add_argument('--vertex-budget',type=int,default=None)
     ap.add_argument('--seam-action',choices=list(menu.SEAMS),help='接缝不足时按本次用户决定继续修复、导出当前版本或跳过缺失专项')
@@ -292,6 +292,7 @@ def main():
             source=source_rig.export(stage,data,mapping,built,digest)
             extra=dict(platform=verify.PLATFORM,texture_layout=verify.LAYOUT,edition=verify.EDITION)
             extra['template_binding']=rg['template_binding']
+            extra['material_plan']=sr['material_plan']
             extra['leg_review']=info.copy()
             if physical and ctx.get('bake_map'):extra['skirt_bake']=report['leg_collision']
             if rg.get('leg_seams'):extra['leg_seams']=rg['leg_seams']
@@ -313,6 +314,8 @@ def main():
                 must({k[0] for k,r in result['diagnostics']['leg_seams'].items() if r['ok']}=={'L','R'},'双侧接缝验证不完整')
                 info.update(status='OFFLINE_PASS',reason='双侧接缝独立回读通过')
             report['stage']='BUNDLE'; report['bones']=result['bones'];must(result['bones']['ok'],'骨骼验证失败')
+            report['integrity']=result['integrity'];report['materials']=result['materials']
+            must(result['integrity']['status']=='PASS' and result['materials']['status']=='PASS','资源检查未通过')
             if physical:
                 report['physics']=result['physics'];must(result['physics']['ok'] and set(required)<=set(result['physics']['active']),'指定物理部位未通过')
             doc.update(status='VERIFIED',pak_sha256=result['pak_sha256']);repair.write(out,doc)
@@ -323,6 +326,7 @@ def main():
             must(sha_file(out/'bone_map.json')==source['map_sha256'],'映射在验证后发生变化')
             report['bundle']=bone_export.bundle(stage,name,out/'preview.png',dest,out/'bone_map.json')
             report['stage']='PUBLISH'; candidate=out/'candidate'
+            must(sha_file(stage/'manifest.json')==result['integrity']['manifest_sha256'],'复验后清单变化')
             for suffix in ['pak','zip']: must(sha_file(stage/(name+'.'+suffix))==result[suffix+'_sha256'],'复验后文件变化')
             must(stage.parent==work and candidate.parent==out and not candidate.exists(),'目标目录冲突'); stage.rename(candidate)
             report.update(ok=True,build_status='OFFLINE_CANDIDATE',publishable=True,installable_artifacts=['candidate/'+name+'.pak','candidate/'+name+'.zip'])

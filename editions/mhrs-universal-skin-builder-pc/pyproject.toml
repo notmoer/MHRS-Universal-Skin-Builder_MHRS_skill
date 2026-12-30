@@ -1,6 +1,6 @@
 [project]
 name = "mhrs-universal-skin-builder-pc"
-version = "6.0.0-rc.4"
+version = "6.0.0-rc.5"
 requires-python = ">=3.10"
 description = "Offline PMX outfit conversion for female STM pl279"
 readme = "README.md"

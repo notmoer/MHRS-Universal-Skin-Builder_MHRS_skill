@@ -29,7 +29,7 @@ def skeleton(mesh):
     n = mesh.full_count
     if not 0 < n <= 65535:
         raise ValueError('missing MESH skeleton')
-    h, _, g, inv = struct.unpack_from('<4Q', mesh.b, sk + 16)
+    h, local, g, inv = struct.unpack_from('<4Q', mesh.b, sk + 16)
     parents = np.frombuffer(mesh.b, '<u2', n*8, h).reshape(n, 8)[:, 1].astype(np.int32)
     parents[parents == 65535] = -1
     list(_order(parents))
@@ -42,6 +42,13 @@ def skeleton(mesh):
         raise ValueError('non-affine world bind')
     if not np.allclose(world @ inverse, np.eye(4), atol=1e-3):
         raise ValueError('invalid MESH inverse bind')
+    if local:
+        # Convert each on-disk matrix once, then compose in column convention.
+        accumulated = matrices(local)
+        child = parents >= 0
+        accumulated[child] = world[parents[child]] @ accumulated[child]
+        if not np.allclose(accumulated, world, rtol=1e-5, atol=2e-5):
+            raise ValueError('inconsistent MESH local and world binds')
     return parents, world, inverse
 
 
@@ -101,10 +108,27 @@ def _map(bones, palette, overrides=None, audit=None):
             if not isinstance(dest,str) or dest not in palette or dest not in aliases.values():raise ValueError('invalid anatomical target: '+str(dest))
             if dest in [k for k,r,_ in matches if r==-1]:raise ValueError('duplicate anchor: '+dest)
             matches[idx[0]]=(dest,-1,'override')
+    candidates = {}
     for i,(key,priority,reason) in enumerate(matches):
         if key is None:continue
         targets[i]=key
-        if priority<rank.get(key,10):anchors[key],rank[key]=i,priority
+        # Prefer an exact template label over equally ranked aliases, never
+        # over an explicit override. Do not select a limb pivot by PMX order.
+        score = (priority, _clean(bones[i]['name']) != _clean(key))
+        if key not in rank or score < rank[key]:
+            rank[key],candidates[key] = score,[i]
+        elif score == rank[key]:
+            candidates[key].append(i)
+    ambiguous = {}
+    for key,ids in candidates.items():
+        # Multiple spinal segments intentionally collapse onto one target.
+        # Names-only probes cannot disambiguate positions; check during fit.
+        if len(ids)>1 and key.startswith(('L_', 'R_', 'Head_')) and all('pos' in bones[i] for i in ids):
+            points = np.asarray([bones[i]['pos'] for i in ids],float)
+            if not np.allclose(points,points[0],rtol=0,atol=1e-6):
+                ambiguous[key]=ids
+                continue
+        anchors[key]=ids[0]
     # A hand twist helper at the wrist is a follower, never a new fit anchor.
     for i,(key,priority,reason) in enumerate(matches):
         hit=re.fullmatch(r'([左右])手[捩捻]\d*',_clean(bones[i]['name']))
@@ -125,13 +149,20 @@ def _map(bones, palette, overrides=None, audit=None):
     for i in _order(parents):
         if targets[i]:
             counts['named'] += 1
+        elif matches[i][2] in ('conflict','not_in_palette'):
+            # A contrary name or absent deformer is not an accessory. Leave
+            # it unresolved: positive weights must fail before any reduction.
+            counts['unmapped'] += 1
         elif parents[i] >= 0 and targets[parents[i]]:
             targets[i] = targets[parents[i]]
             counts['parent'] += 1
         else:
             counts['unmapped'] += 1
     if audit is not None:
-        audit.update(missing=missing,counts=dict(counts),bones=[dict(index=i,name=b['name'],en_name=b.get('en_name',''),target=targets[i],parent=parents[i],anchor=anchors.get(targets[i])==i,match=matches[i][2],route='direct' if matches[i][0] else 'parent' if targets[i] else 'unmapped') for i,b in enumerate(bones)])
+        audit.update(missing=missing,counts=dict(counts),ambiguous_anchors=ambiguous,
+                     blocked_bones=[i for i,m in enumerate(matches) if m[2] in ('conflict','not_in_palette')],
+                     bones=[dict(index=i,name=b['name'],en_name=b.get('en_name',''),flags=int(b.get('flags',0)),target=targets[i],parent=parents[i],anchor=anchors.get(targets[i])==i,match=matches[i][2],route='direct' if matches[i][0] else 'parent' if targets[i] else 'unmapped') for i,b in enumerate(bones)])
+    if ambiguous:raise ValueError('ambiguous PMX anchors: '+', '.join(sorted(ambiguous))+'; see bone_map.json / --bone-map')
     if missing:raise ValueError('missing PMX or template humanoid anchors: '+', '.join(missing)+'; see bone_map.json / --bone-map')
     return targets, anchors, counts
 
@@ -346,19 +377,39 @@ def _smooth(weights, xyz, faces, names, src, conflict, report,materials=None,nor
     return W[weld]
 
 
-def _pack(weights, palette):
+def _pack(weights, palette, stats=None):
     """Largest remainder: preserve exactly 255 units using <=6 influences."""
+    weights = np.asarray(weights)
+    palette = np.asarray(palette)
+    if (weights.ndim != 2 or palette.shape != (weights.shape[1],) or not len(palette)
+            or palette.dtype.kind not in 'iu' or palette.min()<0 or palette.max()>255
+            or len(np.unique(palette))!=len(palette)):
+        raise ValueError('invalid skin palette')
+    if not np.isfinite(weights).all() or (weights<0).any():
+        raise ValueError('invalid skin weights')
     idx = np.argsort(-weights, axis=1, kind='stable')[:,:6]
     val = np.take_along_axis(weights,idx,axis=1).astype(float)
-    val *= 255/val.sum(1,keepdims=True)
+    kept = val.sum(1,keepdims=True)
+    if (kept<=0).any() or not np.isfinite(kept).all():
+        raise ValueError('invalid skin weight total')
+    if stats is not None:
+        total = weights.sum(1,dtype=float)
+        lost = np.maximum(0.,1.-kept[:,0]/total)
+        stats.update(limit=6,vertices=len(weights),pruned_vertices=int(((weights>0).sum(1)>6).sum()),
+                     discarded_mass=float(lost.sum()),max_discarded_fraction=float(lost.max(initial=0)))
+    val /= kept
+    val *= 255
     parts = np.floor(val).astype(int)
     rank = np.argsort(np.argsort(parts-val,axis=1,kind='stable'),axis=1)
     parts += rank < (255-parts.sum(1,keepdims=True))
     j = np.zeros((len(idx),8),dtype=np.uint8)
     w = np.zeros_like(j)
-    j[:,:idx.shape[1]] = np.asarray(palette)[idx]
+    j[:,:idx.shape[1]] = palette[idx]
     w[:,:idx.shape[1]] = parts
     j[w==0] = 0
+    if not (w.sum(1)==255).all():raise ValueError('skin quantization failed')
+    if stats is not None:
+        stats['rounded_to_zero']=int(((val>0)&(parts==0)).sum())
     return idx, j, w
 
 
@@ -417,7 +468,7 @@ def convert(data, mesh,fit=None,overrides=None,audit=None):
     for points,bone in data.get('_cuff_lock',[]):
         weights[points]=0;weights[points,names.index(bone)]=1
     palette = {mesh.bone_names[i]:j for j,i in enumerate(mesh.skin_to_full)}
-    idx,j,w = _pack(weights,[palette[n] for n in names])
+    idx,j,w = _pack(weights,[palette[n] for n in names],report.setdefault('fit_packing',{}))
     # Fit only: source weights bend the input into the template's rest pose. Normal matrices
     # are inverse-transposed because segment fitting is not a uniform scale.
     linear = np.array([matrices[n][0] for n in names])
