@@ -1,4 +1,6 @@
-**5.3.0-rc.8—PC | PC / Steam** — `natives/STM/`, TEX.28 `BC7-linear`. Use the matching game loader. Not tested in-game.
+**6.0.0—PC | PC / Steam** — `natives/STM/`, TEX.28 `BC7-linear`. Use the matching game loader. Not tested in-game.
+
+Waist and hip seams are checked during fitting and verified on the exported mesh. No extra option or stocking material is required. Only continuous, oppositely oriented boundary pairs are eligible. In `verification.json → diagnostics.waist_seams`, `VERIFIED` applies only to the selected seams; `NOT_APPLICABLE` means no eligible pairs, not a pass. Leg checks and all 11 pose gates still apply as before.
 
 [AI leg repair and verification](docs/AI_REPAIR.md) · `python -B scripts/check_legs.py output/leg01 --both`
 

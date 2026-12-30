@@ -139,6 +139,9 @@ def verify(root,template,preview,backend='auto'):
     if 'leg_seams' in man:
         import leg_guard
         test['leg_seams']=leg_guard.check(m,m.source_vertices,man['leg_seams'])
+    if 'waist_seams' in man['template_binding']:
+        import seams
+        test['waist_seams']=seams.check_waist(m,m.source_vertices,man['template_binding']['waist_seams'])
     with Image.open(preview) as im: im.verify()
     anatomy=test.get('articulation',{})
     skin_ok=anatomy.get('ok') is True and len(anatomy.get('probes',{}))==4

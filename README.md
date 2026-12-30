@@ -2,7 +2,9 @@
 
 [English](README_EN.md) · 简体中文
 
-**v5.3.0-rc.8 · PC / Steam 与 Switch / NSW**
+**v6.0.0 · PC / Steam 与 Switch / NSW**
+
+[下载 v6.0.0 与查看改动](https://github.com/notmoer/MHRS-Universal-Skin-Builder_MHRS_skill/releases/tag/v6.0.0) · 腰臀接缝修复已并入原制作流程，无需额外脚本或参数。回读结果见 `diagnostics.waist_seams`。
 
 ## 项目介绍 / Overview
 
@@ -96,7 +98,7 @@ Check `pipeline_report.json` for `PUBLISH` and `publishable=true` before opening
 
 The builder adapts the rig, simplifies dense meshes, repairs skin weights by region, repacks texture atlases and checks the exported files. Offline checks do not establish in-game compatibility.
 
-## 当前版本局限 / Limitations in v5.3.0-rc.8
+## 当前版本局限 / Limitations in v6.0.0
 
 - **槽位与格式 / Slot and format** — 仅支持女性公会十字 `pl279`。不直接导入 FBX、VRM 或普通 `.blend`；回传仅接受本工具导出的工程。<br>
   Only the female Guild Cross slot (`pl279`) is supported. FBX, VRM and arbitrary Blender files are not direct inputs. Only projects exported by this tool can be resumed.

@@ -79,6 +79,7 @@ def attach(W,xyz,f,a,b,keys,sk,mask,report):
     for s in np.split(order,np.flatnonzero(np.diff(group[order]))+1):
         if len(s)<3 or not eligible[s].all() or np.ptp(xyz[s],axis=0).max()>.75*span: continue
         mean=W[s].mean(0); k=mean.argmax()
+        if any(keys[q].endswith('Arm_00') for q in np.flatnonzero(mean>.04)) and np.ptp(xyz[s,0])>.35*span:continue
         if mean[k]<.43 or mean[k]>.99999 or any('Finger' in keys[u] for u in np.flatnonzero(mean)):continue
         if any(mean[i]>.12 and mean[j]>.12 for i,name in enumerate(keys) if name.startswith('L_') for j,other in enumerate(keys) if other.startswith('R_')):continue
         # A short sleeve / boot can still bridge an elbow or knee. Don't rigidify
@@ -88,6 +89,30 @@ def attach(W,xyz,f,a,b,keys,sk,mask,report):
         W[s]=0;W[s,k]=1;changed+=len(s);frozen+=1
     report.update(rigid_pieces=frozen,rigid_welded_vertices=changed,attachments=rows)
     return eligible
+
+
+def seam_attachments(data,mat,j,w,ref):
+    """Prevent an isolated rigid accessory from pulling a neighbouring seam."""
+    import parts50
+    rows=data.get('_part_rows')
+    if not rows or mat is None:return 0
+    parts=parts50.classify(rows);names=list(ref.skin_bone_names)
+    tri=np.asarray(data['faces']).reshape(-1,3)
+    labels=[unicodedata.normalize('NFKC',m['name']).casefold() for m in data['materials']]
+    rigid=np.array([bool(re.search(r'金属|金屬|披风|披風|(?<![a-z])(?:metal|mantle)(?![a-z])',t)) and not _SKIN.search(t) for t in labels])
+    eligible=np.zeros(len(j),bool);eligible[tri[rigid[mat]]]=True;eligible[tri[~rigid[mat]]]=False
+    for ids,_ in data.get('_cuff_lock',[]):eligible[ids]=False
+    group=islands(len(j),tri.ravel(),tri[:,[1,2,0]].ravel());order=np.argsort(group,kind='stable')
+    count=0
+    for s in np.split(order,np.flatnonzero(np.diff(group[order]))+1):
+        if len(s)<3 or not eligible[s].all():continue
+        anchors={rows[i]['target'] if i not in parts else None for v in s for i,a in data['weights'][v] if a>0}
+        if len(anchors)!=1:continue
+        target=anchors.pop()
+        if target not in ('Waist_00','Spine_00','Spine_01','L_Leg_00','R_Leg_00','L_Leg_02','R_Leg_02'):continue
+        if target not in names:continue
+        j[s]=0;w[s]=0;j[s,0]=names.index(target);w[s,0]=255;count+=len(s)
+    return count
 
 
 def dense_support(W,xyz,a,b,keys,eligible,report,amount):
@@ -167,6 +192,7 @@ def panel_rebind(pos,faces,j,w,ref,mask,sk):
         Y=X[s];avg=Y.mean(0);k=avg.argmax();primary=keys[k];extent=np.ptp(pos[s],0)
         support=[keys[i] for i in np.flatnonzero(avg)]
         if any('Finger' in key for key in support) or avg[k]>.99999:continue
+        if extent[0]>.35*span and any(keys[q].endswith('Arm_00') for q in np.flatnonzero(avg>.04)):continue
         ankle=primary[:2]+'Leg_02'
         if (ankle in keys and all(key.startswith(primary[:2]+'Leg') for key in support)
                 and extent[1]<.46*span and avg[keys.index(ankle)]>.1

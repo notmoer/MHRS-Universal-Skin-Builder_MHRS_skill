@@ -1,5 +1,17 @@
 # CHANGELOG
 
+## 6.0.0—PC
+
+- 腰臀接缝纳入已有拟合、修复和独立回读流程。按对齐后腰髋区域的反向边与连续性证据同步位置和蒙皮，调整局部过渡，不强拉无证据的边界。
+- 无新增命令或参数，不要求袜类材质，不覆盖袖口和手绘物理。保留 11 姿态与腿缝验证。教程第 7 节说明 `diagnostics.waist_seams` 的检查范围及排障步骤。
+- Waist and hip seams are checked on the exported mesh. `VERIFIED` applies to matched seams only; `NOT_APPLICABLE` is not a pass. Offline checks do not replace in-game testing.
+
+## 5.3.0-rc.9—PC
+
+- 使用分段拟合后的坐标复算源骨、父子向量、骨段差值和裙链方向。报告 PMX-RIG-2，旧版成品请用对应版本复验。
+- 根据对齐后的肩肘轴修正肩袖分区，保留跨肩衣片的权重过渡，袖带跟随前臂，避免末端被手指牵引。重合的不同衣料双层面按位置核对，新增 panel_aligned 重试。验收门槛不变，实机待验证。
+- Use fitted rest positions for bone measurements and sleeve support. Protect forearm ribbons from fingertip binding and preserve shoulder transitions. Offline validation only.
+
 ## 5.3.0-rc.8—PC
 
 - 允许在自动物理缺少双侧接缝证据时选择跳过缺失专项，保留已识别的接缝回读。跳过不等于验证通过。

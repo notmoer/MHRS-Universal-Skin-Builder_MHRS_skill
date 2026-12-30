@@ -41,6 +41,78 @@ def interpolate(points,coords,donor):
     return result,distance
 
 
+def aligned_zones(pos, prior, pivots):
+    """Resolve torso/upper arm boundaries in the fitted rest frame."""
+    zones=prior.copy()
+    for side in ('L_', 'R_'):
+        keys=[side+'Arm_%02d'%k for k in (1,2)]
+        if not all(k in pivots for k in keys):continue
+        start,end=(pivots[k] for k in keys)
+        axis=end-start; span=np.linalg.norm(axis)
+        if span<1.e-8:raise ValueError('degenerate fitted arm')
+        t=(pos-start)@(axis/span)/span
+        radius=np.linalg.norm(pos-start-t[:,None]*axis,axis=1)/span
+        label=side+'arm'
+        zones[(prior=='torso')&(t>.14)&(t<1.05)&(radius<.34)]=label
+        zones[(prior==label)&(t<-.08)&(t>-.40)&(radius<.43)]='torso'
+    return zones
+
+
+def ribbon_support(pos,tri,data,fit_names,fit_weights,pivots,names,out):
+    # Detached strips may extend past the hand. Select the forearm by their
+    # fitted attachment, never the nearest fingertip at the free end.
+    import garment,seams,re
+    if not data.get('materials'):return 0
+    flags=np.array([bool(re.search(r'衣带|衣帶|飘带|飄帶|缎带|ribbon|streamer|リボン',
+                   m['name']+' '+m.get('en_name',''),re.I)) for m in data['materials']])
+    if not flags.any():return 0
+    ok=flags[seams.material_ids(data)]
+    keep=np.zeros(len(pos),bool);keep[tri[ok]]=True;keep[tri[~ok]]=False
+    g=garment.islands(len(pos),tri.ravel(),tri[:,[1,2,0]].ravel())
+    ids=np.flatnonzero(keep);ids=ids[np.argsort(g[ids],kind='stable')];count=0
+    size=np.bincount(g)
+    for s in np.split(ids,np.flatnonzero(np.diff(g[ids]))+1):
+        if len(s)<3 or size[g[s[0]]]!=len(s):continue
+        for side in ('L_', 'R_'):
+            elbow,wrist=side+'Arm_02',side+'Arm_03'
+            if elbow not in fit_names or elbow not in names or wrist not in pivots:continue
+            if fit_weights[s,fit_names.index(elbow)].min()<.90:continue
+            origin=pivots[elbow];axis=pivots[wrist]-origin;span=np.linalg.norm(axis)
+            if span<1e-8:continue
+            t=(pos[s]-origin)@axis/span**2
+            radial=np.linalg.norm(pos[s]-origin-t[:,None]*axis,axis=1)/span
+            if not np.any((t>=0)&(t<.9)&(radial<.43)) or t.max()<1.:continue
+            out[s]=0;out[s,names.index(elbow)]=1;count+=len(s)
+    return count
+
+
+def shared_panels(pos,tri,cloth,j,w,materials):
+    """Coincident triangles on two cloth materials must share skin, not just xyz."""
+    import rig
+    faces=np.asarray(tri).reshape(-1,3)[cloth]
+    if len(faces)<2:return 0
+    # Match only identical fitted float32 triangles, never point contacts.
+    _,vertex=np.unique(pos.astype('<f4'),axis=0,return_inverse=True);vertex=vertex.reshape(-1)
+    ids=np.sort(vertex[faces],axis=1)
+    _,group,count=np.unique(ids,axis=0,return_inverse=True,return_counts=True)
+    match=(count[group.reshape(-1)]==2)&(np.diff(ids,axis=1)>0).all(1)
+    if materials is None:return 0
+    ix=np.flatnonzero(match);pairs=ix[np.argsort(group.reshape(-1)[ix])].reshape(-1,2)
+    labels=np.asarray(materials)[cloth]
+    pairs=pairs[labels[pairs[:,0]]!=labels[pairs[:,1]]]
+    nodes=np.unique(faces[pairs]);order=nodes[np.argsort(vertex[nodes],kind='stable')]
+    if not len(order):return 0
+    _,start,n=np.unique(vertex[order],return_index=True,return_counts=True)
+    i=start[n==2];a,b=order[i],order[i+1]
+    if not len(a):return 0
+    valid=(w[a]!=w[b]).any(1)|(j[a]!=j[b]).any(1);a,b=a[valid],b[valid]
+    for off in range(0,len(a),2048):
+        x=a[off:off+2048];y=b[off:off+2048];X=np.zeros((len(x),256))
+        for v in (x,y):np.add.at(X,(np.arange(len(x))[:,None],j[v]),w[v])
+        _,jj,ww=rig._pack(X,range(256));j[x]=j[y]=jj;w[x]=w[y]=ww
+    return len(a)
+
+
 def bind(mesh,parents,pos,normal,tri,data,fit_names,fit_weights,pivots,report):
     import rig,seams,relax,parts50
     names,donor=surface(mesh,parents)
@@ -51,7 +123,8 @@ def bind(mesh,parents,pos,normal,tri,data,fit_names,fit_weights,pivots,report):
         if '_Arm_' in key or '_Finger_' in key:return key[:2]+'arm'
         return 'head' if key in ('Head_00','Neck_00') else 'torso'
     def regions(labels,w):return np.array([zone(n) for n in labels])[w.argmax(1)]
-    origin=regions(names,donor);zones=regions(fit_names,fit_weights)
+    origin=regions(names,donor);prior=regions(fit_names,fit_weights)
+    zones=aligned_zones(pos,prior,pivots)
     out=np.zeros((len(pos),len(names)),np.float32);dist=np.zeros(len(pos))
     counts={}
     for group in np.unique(zones):
@@ -60,6 +133,7 @@ def bind(mesh,parents,pos,normal,tri,data,fit_names,fit_weights,pivots,report):
         out[use],dist[use]=interpolate(pos[use],coords[eligible],donor[eligible])
         counts[str(group)]=dict(vertices=int(use.sum()),donors=int(eligible.sum()),
                                 distance_p95_mm=float(np.percentile(dist[use],95)*1000))
+    ribbons=ribbon_support(pos,tri,data,fit_names,fit_weights,pivots,names,out)
     # Only character-specific attachment regions may receive additional local physics.
     rows=data.get('_part_rows',[]);parts=parts50.classify(rows)
     masks={};anchors={'hair':'Head_00','skirt':'Waist_00','breast':'Spine_01'}
@@ -77,6 +151,7 @@ def bind(mesh,parents,pos,normal,tri,data,fit_names,fit_weights,pivots,report):
         raise ValueError('pl279: incomplete transfer')
     report['template_binding']=dict(method='pl279_surface_v1',reference_sha256=hashlib.sha256(mesh.b).hexdigest(),
         reference_vertices=int(mesh.nverts),reference_skin_sha256=hashlib.sha256(mesh.streams[4].tobytes()).hexdigest(),
+        space='aligned_rest_m',rezoned=int((prior!=zones).sum()),ribbon_vertices=ribbons,
         body_bones=len(names),zones=counts,local_mounts=masks,source_body_weight_copy=False,
         distance_p95_mm=float(np.percentile(dist,95)*1000),vertices=len(pos))
     out=rig._smooth(out,pos,tri,names,pivots,relax.incompatible(names),report,seams.material_ids(data),normal)

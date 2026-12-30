@@ -93,7 +93,7 @@ def search(data,ref,pos,norm,j,w,rg,cfg,uv,slots,out,doc,ctx=None):
     while presets and len(doc['attempts'])<doc['budget']:
         label,mask,params=presets.pop(0)
         seedj,seedw=j,w;region_info=None
-        if label=='panel_rebind':
+        if label in ('panel_rebind','panel_aligned'):
             seedj,seedw,region_info=garment.panel_rebind(pos,data['faces'],j,w,ref,mask,sk)
             if not region_info:continue
             region_info['warning']='连通衣片已重绑；请实机检查肩肘、腰带、外套下摆、鞋口及下蹲动作'
@@ -112,9 +112,20 @@ def search(data,ref,pos,norm,j,w,rg,cfg,uv,slots,out,doc,ctx=None):
         try:
             if region_info:trial['regions']=region_info
             jj,ww=relax.improve(pos,data['faces'],seedj,seedw,ref,stats,materials=mat,normals=norm,cloth=mask,hosiery=hose if mask is not None and not region_info else None,**params)
+            if mask is not None and rg.get('template_binding',{}).get('space')=='aligned_rest_m':
+                import pl279_bind
+                trial['paired_cloth_vertices']=pl279_bind.shared_panels(pos,data['faces'],mask,jj,ww,mat)
             if rg.get('leg_seams'):
                 import leg_guard
                 leg_guard.lock(data,jj,ww,ref)
+            if '_waist' in data:
+                tune=label=='joint_focus' and not doc['locked'] and not (ctx and ctx.get('manual'))
+                if tune and mask is not None:
+                    trial['seam_attachments']=garment.seam_attachments(data,mat,jj,ww,ref)
+                seams.lock_waist(data,jj,ww,ref)
+                trial['waist_groups']=len(data['_waist'][0])
+                if tune:
+                    trial['seam_transition']=relax.seam_transition(data,pos,jj,ww,sk)
             if 'dense' in params:trial['panel_fix']={k:v for k,v in stats.items() if k.startswith('dense_')}
             if ctx is not None:
                 import physics50
@@ -171,6 +182,8 @@ def search(data,ref,pos,norm,j,w,rg,cfg,uv,slots,out,doc,ctx=None):
                     and not (ctx and ctx.get('manual')) and not rg.get('leg_seams')
                     and any(k in trial['failed_poses'] for k in ('squat','roll','bend'))):
                 presets.append(('panel_rebind',extra,dict(cut=1.35,power=1.65,iterations=24,projection=8)))
+                if rg.get('template_binding',{}).get('rezoned'):
+                    presets.append(('panel_aligned',extra,dict(cut=1.1,power=1.9,iterations=24,projection=8)))
             presets.extend((k,active,q) for k,q in variants(args,problems,locked))
     best=doc.get('best_diagnostic',doc['attempts'][-1])
     raise ValueError('未通过；较少失败项的方案 '+best['strategy']+'：'+str(best.get('failures',[])))

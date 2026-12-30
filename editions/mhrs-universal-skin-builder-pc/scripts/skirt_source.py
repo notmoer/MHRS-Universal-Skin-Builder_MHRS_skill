@@ -63,8 +63,12 @@ def run(template,pmx,out,exclude=()):
     if not groups:raise ValueError('未识别有连续权重证据的裙链，禁止生成 Link')
     edges,ties=adjacent(roots,kept,d['weights'],d['rigid_bodies'],d['joints'])
     dest={r:by[g[0]]['chain'] for r,g in groups.items()}
+    ids=trace['bone'];weights=trace['weight'];verts=trace['vertex']
+    totals=np.bincount(ids,weights,minlength=len(rows))
+    centers=np.stack([np.bincount(ids,weights*coord,minlength=len(rows)) for coord in pos[verts].T],axis=1)
+    centers/=np.maximum(totals[:,None],1e-20)
     def strand(r):
-        x,_,z=np.mean([d['bones'][k]['pos'] for k in groups[r]],axis=0)
+        x,_,z=np.mean(centers[groups[r]],axis=0)
         return dict(root=r,name=d['bones'][r]['name'],chain=dest[r],nodes=len(groups[r]),angle_deg=round(math.degrees(math.atan2(z,x)),3))
     strands=sorted(map(strand,groups),key=lambda r:r['angle_deg'])
     allowed=set(); records=[]

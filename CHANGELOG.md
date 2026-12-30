@@ -1,5 +1,12 @@
 # CHANGELOG
 
+## 6.0.0 — PC & Switch
+
+- 新增：原流程自动匹配腰臀连续反向边，统一缝点位置与量化蒙皮，独立回读成品 UV 拆点。教程第 7 节说明 `diagnostics.waist_seams`。
+- 修正：纯同材质、同源权重的 UV 拆点不再单独触发腰部锁定。关节重试处理局部牵拉，恢复部分 DJ 系列源骨名识别。
+- 包含未独立发布的 RC9：按拟合后位置计算骨段和肩袖分区，修正前臂飘带误绑及双层衣片分离。源骨报告升级为 `PMX-RIG-2`。
+- Integrated waist and hip seam repair and readback. Includes RC9 fitted bone measurements, sleeve and ribbon fixes. No extra utility or CLI flag. Local tests: 182 per edition; not verified in-game.
+
 ## 5.3.0-rc.8 — PC & Switch
 
 - 包含未单独发布的 RC7：人体蒙皮改由对应平台 pl279 模板表面提供，局部物理挂接现有兼容链。RC8 在拟合时去除无权重控制骨的影响、合并同目标权重，保留必要锚点和原 PMX。

@@ -1,4 +1,6 @@
-**5.3.0-rc.8—PC | PC / Steam** ・ 资源 `natives/STM/`，贴图 `BC7-linear`。PC：优先使用散件 ZIP（根目录 natives/STM/），交给兼容 MHRS 的 PC 模组管理器。PAK 为独立校验及兼容加载器备选，不能直接当作 NS 补丁包。 不自动安装。
+**6.0.0—PC | PC / Steam** ・ 资源 `natives/STM/`，贴图 `BC7-linear`。PC：优先使用散件 ZIP（根目录 natives/STM/），交给兼容 MHRS 的 PC 模组管理器。PAK 为独立校验及兼容加载器备选，不能直接当作 NS 补丁包。 不自动安装。
+
+腰臀接缝检查已并入原拟合和成品回读，无需新增参数，不依赖袜类材质。查看 `verification.json → diagnostics.waist_seams`：`VERIFIED` 仅覆盖确认的缝边，`NOT_APPLICABLE` 表示无适用配对。详见下方教程第 7 节。
 
 [源骨精简、模板对齐和修复教程](docs/REBIND_TUTORIAL.md)：精简不同性别、体型人形 PMX 的源骨映射，对齐并重绑女性公会十字 f/pl279 模板；不改原模型。
 

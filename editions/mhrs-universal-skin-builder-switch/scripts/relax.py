@@ -81,3 +81,77 @@ def improve(pos,tri,j,w,mesh,report,cut=1.15,power=1.2,iterations=18,projection=
     report.update(regularized_vertices=int(changed[weld].sum()),max_weight_delta=float(abs(W-orig).max()),final_conflict_edges=int(cross.sum()))
     if cross.any(): raise ValueError('unresolved conflicting anatomical weights')
     return outj[weld],outw[weld]
+
+
+def seam_transition(data,pos,j,w,sk):
+    """Refine quantized support on an existing seam-aware joint retry.
+
+    Only redistribute existing influences. A chart group is one unknown; keep
+    actual source vertices separate, including their UV and normal streams.
+    """
+    groups,pivot=data['_waist']
+    root=np.arange(len(pos));fixed=np.zeros(len(pos),bool)
+    for ids,anchor in zip(groups,pivot):
+        root[ids]=ids[0];fixed[ids]=anchor
+    for ids,_ in data.get('_cuff_lock',[]):fixed[ids]=True
+    ids,rev=np.unique(root,return_inverse=True);rev=rev.reshape(-1)
+    p=pos[ids].astype('<f4').astype(float);bones=j[ids].copy();values=w[ids].copy()
+    names=np.asarray(sk.names)[sk.palette]
+    # Only adjacent anatomical joints already blended by the template.
+    allowed=np.isin(names,['Waist_00','Spine_00','Spine_01','Neck_00','Head_00']+
+                    [side+bone for side in ('L_','R_') for bone in ('Arm_00','Leg_00','Leg_01','Leg_02','Leg_03')])
+    active=allowed[bones[:,0]] & allowed[bones[:,1]] & (values[:,1]>0) & ~fixed[ids]
+    active &= ~np.any((~allowed[bones]) & (values>0),axis=1)
+    if data.get('_part_rows'):
+        import parts50
+        dynamic=parts50.classify(data['_part_rows'])
+        for i in np.flatnonzero(active):
+            if any(b in dynamic and wt>0 for b,wt in data['weights'][ids[i]]):active[i]=False
+    tri=rev[np.asarray(data['faces']).reshape(-1,3)]
+    edges=np.sort(np.stack((tri.ravel(),tri[:,[1,2,0]].ravel()),axis=1),axis=1)
+    edges,count=np.unique(edges[active[edges].any(1)],axis=0,return_counts=True)
+    lengths=np.linalg.norm(p[edges[:,0]]-p[edges[:,1]],axis=1)
+    keep=lengths>1.e-7;edges,count,lengths=edges[keep],count[keep],lengths[keep]
+    if not len(edges):return 0
+    # Greedy independent sets avoid simultaneous incompatible edge updates.
+    adj={i:[] for i in np.flatnonzero(active)}
+    for a,b in edges:
+        if active[a]:adj[a].append(b)
+        if active[b]:adj[b].append(a)
+    color=np.full(len(p),-1,int)
+    for i,other in adj.items():
+        if not other:continue
+        taken=set(color[other]);c=0
+        while c in taken:c+=1
+        color[i]=c
+    blocks=[]
+    for c in range(color.max()+1):
+        rows=np.flatnonzero(color==c);take=(color[edges]==c).any(1)
+        a,b=edges[take].T;u=np.where(color[a]==c,a,b);v=np.where(u==a,b,a)
+        blocks.append((rows,u,v,np.searchsorted(rows,u),lengths[take,None],count[take,None]))
+    z=values[:,1].astype(float);initial=z.copy();total=values[:,:2].sum(1)
+    terms=[];point=np.c_[p,np.ones(len(p))]
+    for name,low,high,factor in (('roll',.031,.247,1.),('squat',.024,.171,1.75),('run',.109,.26,.18),('bend',.03,.15,.18)):
+        matrices=sk.fk(POSES[name])[1][sk.palette];q=np.zeros_like(p)
+        for c in range(8):
+            q+=np.einsum('ijk,ik->ij',matrices[bones[:,c]],point)*values[:,c,None]/255
+        delta=np.einsum('ijk,ik->ij',matrices[bones[:,1]]-matrices[bones[:,0]],point)/255
+        terms.append((q-z[:,None]*delta,delta,low,high,factor))
+    for step in (24,12,6,4,3,2,1,1,1):
+        for rows,u,v,index,length,mult in blocks:
+            candidates=np.clip(z[rows,None]+step*np.arange(-2,3),0,total[rows,None])
+            cost=.12*((candidates-initial[rows,None])/255)**2
+            for q,D,low,high,factor in terms:
+                base=q[u]-q[v]-D[v]*z[v,None]
+                strain=abs(np.linalg.norm(base[:,None,:]+candidates[index,:,None]*D[u,None,:],axis=2)/length-1)
+                loss=strain+8*np.maximum(strain-.32,0)**2+.12*(strain>low)+.70*(strain>high)
+                np.add.at(cost,index,loss*mult*factor)
+            z[rows]=candidates[np.arange(len(rows)),cost.argmin(1)]
+    changed=z!=initial
+    values[changed,1]=z[changed];values[changed,0]=total[changed]-z[changed]
+    rank=np.argsort(-values.astype(int),axis=1,kind='stable')
+    sel=changed[rev];idx=rev[sel]
+    j[sel]=np.take_along_axis(bones[idx],rank[idx],axis=1)
+    w[sel]=np.take_along_axis(values[idx],rank[idx],axis=1)
+    j[w==0]=0
+    return int(sel.sum())

@@ -50,6 +50,9 @@ def _evidence(row):
     # Some sources use hf_N_M for hair despite an erroneous
     # English alias "Skirt_N_M". Restrict this exception to its real mount.
     hair = hair or bool(re.fullmatch(r"hf_\d+_\d+", name))
+    # Retain the narrow DJ strand grammar; anchors and target gates still apply.
+    hair = hair or bool(re.match(r'dj_(?:bobb?|mae|moni|side)(?:_|$)',name))
+    breast = breast or bool(re.match(r'dj_mune(?:_|$)',name))
 
     found = [part for part, yes in (("hair", hair), ("skirt", skirt), ("breast", breast)) if yes]
     return found[0] if len(found) == 1 else None

@@ -109,7 +109,7 @@ def parse_choice(text):
             '不带物理骨骼':'static','无物理成品':'static','static':'static','stable':'static'}.get(text.strip().lower(),'ask')
 
 def main():
-    ap=argparse.ArgumentParser(allow_abbrev=False,description='精简源骨、对齐并重绑女性 pl279 模板 · 5.3.0-rc.8—switch 高密度 PMX → MHRS NSW 女性 pl279：自动减面 / 静态 / 模板物理')
+    ap=argparse.ArgumentParser(allow_abbrev=False,description='精简源骨、对齐并重绑女性 pl279 模板 · 6.0.0—switch 高密度 PMX → MHRS NSW 女性 pl279：自动减面 / 静态 / 模板物理')
     ap.add_argument('--decimate',choices=('if_needed','never','always'),help='默认超过预算才减面')
     ap.add_argument('--vertex-budget',type=int,default=None)
     ap.add_argument('--seam-action',choices=list(menu.SEAMS),help='接缝不足时按本次用户决定继续修复、导出当前版本或跳过缺失专项')

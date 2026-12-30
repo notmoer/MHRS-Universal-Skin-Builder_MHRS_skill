@@ -400,6 +400,8 @@ def convert(data, mesh,fit=None,overrides=None,audit=None):
     report = dict(mode='stable', runtime='UNVERIFIED', bone_mapping=dict(counts))
     fit=fit or {}
     matrices = _fit(src,dst,report,fit.get('mode','balanced'),fit.get('width',1.))
+    if audit is not None:
+        audit['alignment']=dict(mode=report['fit_mode'],width=report['trunk_width'],space='aligned_rest_m')
     names = [n for n in dst if n in matrices]
     fit_rows,reduction=reduce_skeleton(data['weights'],targets,names)
     report['skeleton_reduction']=reduction
@@ -434,7 +436,10 @@ def convert(data, mesh,fit=None,overrides=None,audit=None):
     if 4 in mesh.streams:
         import pl279_bind
         if audit is not None:data['_part_rows']=audit['bones']
+        seams.align_waist(data,xyz,pos,norm,faces,names,weights,dst,report)
         j,w=pl279_bind.bind(mesh,parents,pos,norm,faces,data,names,weights,dst,report)
+        if '_waist' in data:seams.lock_waist(data,j,w,mesh)
+        report['template_binding']['waist_seams']=report['waist_seams']
         if audit is not None:audit['template_binding']=report['template_binding']
     output, reference = _orientation(pos,norm,faces), _reference(mesh)
     report.update(flip=bool(output!=reference if output and reference else np.prod(report['axis'])<0),

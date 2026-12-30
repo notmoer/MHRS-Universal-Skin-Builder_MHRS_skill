@@ -1,4 +1,4 @@
-# MHRS Universal Skin Builder v5.3.0-rc.8 · NSW 动态制作与定制
+# MHRS Universal Skin Builder v6.0.0 · NSW 动态制作与定制
 
 [返回首页](../README.md) · [模板](TEMPLATES.md) · [姿态](POSE.md) · [实验链](CHAIN48.md)
 
