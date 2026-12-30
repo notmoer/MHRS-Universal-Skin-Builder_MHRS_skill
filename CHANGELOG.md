@@ -1,5 +1,12 @@
 # CHANGELOG
 
+## 6.0.0-rc.4 — PC & Switch
+
+- 发行版 Skill 内置各自平台的 pl279 十件模板与清单。源码仓库和 Source ZIP 不含模板二进制。
+- `tool.py` 统一九个子命令，合并输入检查、模板登记、腿缝复查、脱敏摘要，复用报告读取与文件哈希。
+- Skill 只保留 README、SKILL、GUIDE 三份制作说明；测试和独立 Motion 工具保留在 Source。
+- Skill releases bundle verified pl279 templates and three guides. Use `python -B tool.py --help` for all nine commands. Source remains template-free.
+
 ## 6.0.0-rc.3 — PC & Switch
 
 - 已能基本识别裙摆骨骼，初步支持裙摆物理。使用匹配的模板骨链和蒙皮权重定位裙面，不再单靠材质名称。

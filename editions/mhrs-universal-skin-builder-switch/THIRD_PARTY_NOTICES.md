@@ -7,7 +7,7 @@
 |`assets/bone_samples/`|既有骨骼参考 JSON、示例和测量数据，运行时使用。不是游戏网格。核实这些数据的来源和分发权后再公开。|
 |Python / NumPy / Pillow|外部依赖，未捆绑。分别参考 Python Software Foundation License、NumPy BSD-3-Clause 和 Pillow HPND 及各发行版随附声明。|
 |Blender / RE Chain Editor|仅使用本地安装，未捆绑程序或插件代码。遵守相应版本的上游许可。|
-|游戏和模型|名称、商标、模型、贴图及模组归各自权利人。源码归档不含游戏模板二进制。Local 版的模板是单独素材，不以本项目 GPL 重新许可。|
+|游戏和模型|名称、商标、模型、贴图及模组归各自权利人。源码归档不含游戏模板二进制。Skill 版的 pl279 模板是单独素材，不以本项目 GPL 重新许可。|
 
 No blanket permission to redistribute user or game assets is granted by the software license. Verify the provenance of inherited code and reference data before public distribution.
 

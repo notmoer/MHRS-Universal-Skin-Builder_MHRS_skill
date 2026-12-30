@@ -5,10 +5,11 @@
 ```sh
 python -B scripts/doctor.py
 python -B -m unittest discover -s tests -v
-python -B tools/package.py --out dist
+python -B tools/package.py --out dist  # Source only
+python -B tools/package.py --out release --template PATH  # Source + Skill (verified ten-file inventory only)
 ```
 
-源码版缺少外部模板时模板专项测试会跳过；这不等于完整制作成功。配套资源环境另跑 `python -B tests/replay43.py --template PATH --control CONTROL.zip`，并用独立输出复验成品。`check_reports.py` 仅本地分诊；对外仅使用 `export_bug_report.py` 的摘要。不要上传自动生成的原始输出。
+源码版缺少外部模板时模板专项测试会跳过；这不等于完整制作成功。配套资源环境另跑 `python -B tests/replay43.py --template PATH --control CONTROL.zip`，并用独立输出复验成品。`tool.py reports` 仅本地分诊；对外仅使用 `tool.py bug` 的摘要。不要上传自动生成的原始输出。
 
 ## 公开前核对
 

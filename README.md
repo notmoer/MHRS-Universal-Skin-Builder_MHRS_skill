@@ -2,17 +2,15 @@
 
 [English](README_EN.md) · 简体中文
 
-**v6.0.0-rc.2 · PC / Steam 与 Switch / NSW**
-
-[下载预发行版与查看效果图](https://github.com/notmoer/MHRS-Universal-Skin-Builder_MHRS_skill/releases/tag/v6.0.0-rc.2) · 制作时自动清理眼部透明残留。自动物理识别到裙摆后，生成配套 `Pl279Motion.lua`，需在兼容 REFramework 的环境中手动启用，才有额外下垂与后裙摆碰撞补偿。
+[**下载 v6.0.0-rc.4**](https://github.com/notmoer/MHRS-Universal-Skin-Builder_MHRS_skill/releases/tag/v6.0.0-rc.4) · PC / Steam · Switch / NSW
 
 ## 项目介绍 / Overview
 
-> **简单来说**，把带贴图的 PMX 模型和本项目的 Skill 压缩包一起交给 AI（如 DeepSeek）。在支持运行 Python 的环境里，准备好对应平台的模板后，AI 就能按 Skill 里的步骤自动制作外观。
+> **简单来说**，把带贴图的 PMX 模型和本项目的 Skill 压缩包一起交给 AI（如 DeepSeek）。在支持运行 Python 的环境里，解压对应平台的 Skill 后，AI 就能按 Skill 里的步骤自动制作外观。
 >
 > 如果遇到模型、贴图等问题，请在 [GitHub Issues](https://github.com/notmoer/MHRS-Universal-Skin-Builder_MHRS_skill/issues) 反馈，也可以联系 **1087819529** 或加入游戏交流群 **1104015645**。
 >
-> **In short**, give an AI assistant such as DeepSeek your PMX model, its textures and the Skill ZIP. With a Python environment and the matching platform templates, the assistant can follow the Skill instructions to build the outfit automatically.
+> **In short**, give an AI assistant such as DeepSeek your PMX model, its textures and the Skill ZIP. With a Python environment and the matching Skill ZIP, the assistant can follow the Skill instructions to build the outfit automatically.
 >
 > For model or texture issues, please report them on [GitHub Issues](https://github.com/notmoer/MHRS-Universal-Skin-Builder_MHRS_skill/issues), contact **1087819529**, or join the game discussion group **1104015645**.
 
@@ -24,81 +22,32 @@ The command line and AI skill both convert a rigged, textured humanoid PMX into 
 
 Offline PMX outfit builder for the female Guild Cross slot. Choose the edition for the **target game**, not the machine running Python. This is an independent community project.
 
-| 游戏目标 | 资源与贴图 | 使用说明 | English |
-| --- | --- | --- | --- |
-| PC / Steam | `natives/STM/` · linear BC7 | [PC 版](editions/mhrs-universal-skin-builder-pc/README.md) | [PC guide](editions/mhrs-universal-skin-builder-pc/README_EN.md) |
-| Switch / NSW | `natives/NSW/` · GOB BC7 | [Switch 版](editions/mhrs-universal-skin-builder-switch/README.md) | [Switch guide](editions/mhrs-universal-skin-builder-switch/README_EN.md) |
+| 目标 / Target | 资源 / Resources | 使用说明 / Quick start | 制作与排障 / Guide |
+|---|---|---|---|
+| PC / Steam | `natives/STM/` · linear BC7 | [PC](editions/mhrs-universal-skin-builder-pc/README.md) | [PC](editions/mhrs-universal-skin-builder-pc/GUIDE.md) |
+| Switch / NSW | `natives/NSW/` · GOB BC7 | [Switch](editions/mhrs-universal-skin-builder-switch/README.md) | [Switch](editions/mhrs-universal-skin-builder-switch/GUIDE.md) |
 
-两端的贴图排列和资源路径不同，不能只改名混用。公开版不含游戏模板、人物模型或贴图。请自备有权使用的兼容模板，参见 [PC 模板](editions/mhrs-universal-skin-builder-pc/docs/TEMPLATES.md) / [NSW 模板](editions/mhrs-universal-skin-builder-switch/docs/TEMPLATES.md)。
+## RC4 · 制作入口 / Workflow
 
-Renaming files cannot convert between the two texture layouts. Public downloads contain the tool, not a ready-to-install outfit. Supply your own model, textures and compatible templates that you have permission to use: [PC inventory](editions/mhrs-universal-skin-builder-pc/docs/TEMPLATES.md) · [Switch inventory](editions/mhrs-universal-skin-builder-switch/docs/TEMPLATES.md).
+- **Skill**：已内置本平台 pl279 的十个资源及校验清单。只需准备带贴图的人形 PMX 和 Python 环境。**Source**：供开发，包含测试及独立 Motion 工具，不含模板二进制。
+- **Skill** bundles ten platform-specific pl279 files plus their inventory. Supply your rigged PMX and textures. **Source** includes tests and standalone Motion tools, but no game binaries.
+- `README.md` 快速开始、`SKILL.md` AI 规则、`GUIDE.md` 操作及排障。AI 使用 [PC Skill](editions/mhrs-universal-skin-builder-pc/SKILL.md) 或 [Switch Skill](editions/mhrs-universal-skin-builder-switch/SKILL.md)。
+- 模式 / Modes: 1 自动物理 / Automatic physics · 2 Blender 手绘 / Weight painting · 3 静态外观 / Static. 没有选择不自动制作。每次换新输出目录。Use a fresh output directory for each run.
 
-## 快速开始
-
-### 使用 AI 技能 / Using the AI skill
-
-在支持本地 Python 的环境中加载 [PC Skill](editions/mhrs-universal-skin-builder-pc/SKILL.md) 或 [Switch Skill](editions/mhrs-universal-skin-builder-switch/SKILL.md)。每次制作先选模式。仅自动物理启用双腿专项。接缝证据不足时，可继续修复、导出带 `LegUnverified` 标记的当前版本，或在确认没有对应部件后跳过缺失专项。跳过不代表验证通过。
-
-源骨精简与模板重绑教程 / Retargeting guide (Chinese): [PC](editions/mhrs-universal-skin-builder-pc/docs/REBIND_TUTORIAL.md) · [Switch](editions/mhrs-universal-skin-builder-switch/docs/REBIND_TUTORIAL.md)
-
-Choose a mode for each build. Only automatic physics enables leg repair. If evidence is incomplete, retry, export a labeled version or explicitly skip missing checks. Core checks still apply. Example after selecting mode 3:
-
-> 使用模式 3 将 `model.zip` 制作为高清静态外观。通过离线检查后返回外观包和验证报告，不要安装。<br>
-> Use mode 3 to build a static outfit from `model.zip` with high-quality textures. If offline checks pass, return the outfit package and verification report without installing anything.
-
-### 首次制作 / Quick start
-
-1. **选包 / Choose a package** — 解压 `Skill` 后，进入同时包含 `scripts/` 和 `requirements.txt` 的目录。<br>
-   Download the matching `Skill` ZIP from [Releases](https://github.com/notmoer/MHRS-Universal-Skin-Builder_MHRS_skill/releases), extract it and open a terminal in the folder containing `scripts/` and `requirements.txt`. If using the repository, open the matching folder under `editions/`. `Source` also includes tests and packaging tools. Use Python 3.10 or later (3.12 recommended).
-2. **准备输入 / Prepare the input** — 把对应平台的模板文件直接放入 `template/`。示例中的 `model.zip` 包含 PMX 和贴图，需保留贴图相对路径。<br>
-   Place the matching template files directly in `template/`. Put your PMX and textures in `model.zip`, preserving relative paths. If several models are present, specify one with `--select "models/hero.pmx"` using its actual path inside the ZIP.
-3. **运行示例 / Run the example** — 下方命令依次安装依赖、检查静态模板、生成静态外观并独立回读。若有多个模型，用 `--select` 指定包内路径。每次运行都要换用不存在的输出目录。<br>
-   The commands below install dependencies, check the static template, build the outfit and verify it independently. Choose a new output directory for every run and use the same path for `--out` and `--root`.
-
-从 [Releases](https://github.com/notmoer/MHRS-Universal-Skin-Builder_MHRS_skill/releases) 选择对应平台的 `Skill` 工具包，或在本仓库 `editions/` 中进入对应目录。`Source` 另含完整测试和打包工具。推荐 Python 3.12，最低 3.10。准备好模板后运行：
+在解压后的 Skill 根目录运行，示例为静态外观。Run from the extracted Skill root (Python 3.10+, static example):
 
 ```sh
 python -m pip install -r requirements.txt
-python -B scripts/doctor.py --require static
-python -B scripts/run_pipeline.py --choice 3 --input model.zip --out output/demo --quality high
-python -B scripts/verify_output.py --root output/demo
+python -B tool.py doctor --require static
+python -B tool.py build --choice 3 --input model.zip --out output/demo01 --quality high
+python -B tool.py verify --root output/demo01 --json output/demo01/recheck.json
 ```
 
-| 选择 | 结果 |
-| --- | --- |
-| `1` | 自动局部物理，需完整模板，实际部位以回读报告为准 |
-| `2` | 导出 Blender 4.0+ 手绘工程，等待另存回传，不是最终成品 |
-| `3` | 静态外观，保留人体动作，无局部物理；无需 Blender |
+自动物理保留模板骨链和模型修形，不附加 Lua。接缝证据不足时先确认处理方式，`LegUnverified` 或 `SKIPPED` 不等于已修复。只交付离线验收通过的结果。PAK 与散件 ZIP 二选一。
 
-### 模式与回传 / Modes and resuming a project
+Automatic builds retain template physics and local mesh corrections without a separate Lua script. Unverified or skipped seams are not passes. Use either the PAK or the loose-file ZIP after offline validation, not both.
 
-切换模式时，按表修改检查参数和制作编号。物理成品复验时加上 `--require-physics`。<br>
-When switching modes, change both the check and the build options as shown below. Add `--require-physics` when verifying a physics build.
-
-| `--choice` | `doctor.py --require` | Result |
-| --- | --- | --- |
-| `1` | `physics` | Assign secondary motion automatically. Check the physics report for the parts that received weights. |
-| `2` | `manual` | Export a Blender 4.0+ weight-painting project. `WAIT_BLEND` means the build is paused. |
-| `3` | `static` | Follow body motion without independent secondary motion. No Blender installation is needed. |
-
-**手绘回传 / Resume mode 2** — 在 Blender 中只绘制指定组的权重，另存为 `painted.blend`。保留原模型、拟合与减面设置，回传时不再传 `--choice`。下例沿用默认设置。
-
-Paint only the indicated weight groups and save a copy as `painted.blend`. Keep the original model, fitting and decimation settings. Omit `--choice` when resuming. This example assumes the default fitting and decimation settings.
-
-```sh
-python -B scripts/run_pipeline.py --physics template --input model.zip --resume-blend painted.blend --out output/painted
-python -B scripts/verify_output.py --root output/painted --require-physics
-```
-
-**检查结果 / Check the result** — 查看输出目录的 `pipeline_report.json`。`WAIT_BLEND` 不是成品；通过后在 `candidate/delivery/` 取包。PC 优先选散件 ZIP，Switch 按加载器要求选 PAK。
-
-Check `pipeline_report.json` for `PUBLISH` and `publishable=true` before opening `candidate/delivery/`. Prefer the loose-file ZIP on PC or the PAK if required by your Switch loader. Never load both for the same outfit.
-
-工具支持骨架适配、高密度模型减面、区域权重修复、图集重排和成品回读。结果在新输出目录下，`PUBLISH` 和 `publishable=true` 表示通过离线检查，**不代表游戏内验证**。PAK 和散件不要叠加加载。
-
-The builder adapts the rig, simplifies dense meshes, repairs skin weights by region, repacks texture atlases and checks the exported files. Offline checks do not establish in-game compatibility.
-
-## 当前版本局限 / Limitations in v6.0.0-rc.2
+## 当前版本局限 / Limitations in v6.0.0-rc.4
 
 - **槽位与格式 / Slot and format** — 仅支持女性公会十字 `pl279`。不直接导入 FBX、VRM 或普通 `.blend`；回传仅接受本工具导出的工程。<br>
   Only the female Guild Cross slot (`pl279`) is supported. FBX, VRM and arbitrary Blender files are not direct inputs. Only projects exported by this tool can be resumed.

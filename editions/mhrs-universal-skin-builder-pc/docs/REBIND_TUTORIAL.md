@@ -8,7 +8,7 @@
 
 ```sh
 python -B scripts/doctor.py --require physics
-python -B scripts/inspect_input.py --input input/body.pmx
+python -B tool.py inspect --input input/body.pmx
 ```
 
 静态改用 `--require static`。若 ZIP 含多个 PMX，先区分人体、武器和道具，用 `--select` 指定相对包根的主体路径。检查模板、骨架、贴图和正权重；模板缺失先补同端文件，不能换目录名冒充转端。
@@ -41,7 +41,7 @@ python -B scripts/run_pipeline.py --choice 1 --input input/body.pmx --quality hi
 
 ```sh
 python -B scripts/run_pipeline.py --choice 1 --input input/body.pmx --quality high --seam-action skip --out output/auto02
-python -B scripts/check_reports.py output/auto02
+python -B tool.py reports output/auto02
 ```
 
 第二次问答的第 3 项不是 `--choice 3`。后者是静态外观，不应附加接缝或物理参数。`region_scan.eligible=false` 表示某种分区策略无证据，非独立错误；静态流程不会显示自动模式的接缝问答。
@@ -68,10 +68,10 @@ python -B scripts/check_reports.py output/auto02
 
 ```sh
 python -B scripts/verify_output.py --root output/auto02 --require-physics --json output/auto02/recheck.json
-python -B scripts/check_legs.py output/auto02 --both
+python -B tool.py legs output/auto02 --both
 ```
 
-静态复验去掉 `--require-physics`，不运行腿缝专项。独立回读须与首次记录的 PAK/ZIP 哈希、模板绑定指纹一致；核对 11 姿态、4 个关节探针及所选物理部位 `physics.active`。`check_legs.py` 的 `OFFLINE_PASS` 才是腿缝通过；明确跳过时 `SKIPPED` 返回 2 表示未覆盖，`REVIEW_REQUIRED` 返回 2 表示需复查，不要只看退出码。缺失部件不是可忽略真正失败的理由。
+静态复验去掉 `--require-physics`，不运行腿缝专项。独立回读须与首次记录的 PAK/ZIP 哈希、模板绑定指纹一致；核对 11 姿态、4 个关节探针及所选物理部位 `physics.active`。`tool.py legs` 的 `OFFLINE_PASS` 才是腿缝通过；明确跳过时 `SKIPPED` 返回 2 表示未覆盖，`REVIEW_REQUIRED` 返回 2 表示需复查，不要只看退出码。缺失部件不是可忽略真正失败的理由。
 
 交付时写清平台、模式、精简前后骨数、修复策略、复验结果和未覆盖项。游戏内另测换装、奔跑、深蹲、翻滚、挥砍、肩袖与手指、腰带和鞋口；未完成前保持 `runtime=UNVERIFIED`。
 

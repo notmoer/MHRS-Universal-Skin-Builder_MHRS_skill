@@ -8,9 +8,9 @@ import motion_doctor as md, package, verify_output as v
 class MotionEdition(unittest.TestCase):
     def test_required_runtime_files(self):
         public = package.collect(ROOT)
-        for name in ('motion/test.lua','motion/test_runtime.lua','motion/prepare.py','scripts/motion_doctor.py','使用技巧.md','技能工具.md'):
+        for name in ('motion/test.lua','motion/test_runtime.lua','motion/prepare.py','scripts/motion_doctor.py','GUIDE.md','tool.py'):
             self.assertIn(name, public)
-        self.assertEqual((ROOT/'VERSION').read_text().strip(), '6.0.0-rc.3'+v.EDITION)
+        self.assertEqual((ROOT/'VERSION').read_text().strip(), '6.0.0-rc.4'+v.EDITION)
     def test_bad_input_does_not_create_output(self):
         with tempfile.TemporaryDirectory() as tmp, patch.object(md.doctor,'inspect',return_value={'physics':False,'blocked':[]}):
             base=Path(tmp); target=base/'result'

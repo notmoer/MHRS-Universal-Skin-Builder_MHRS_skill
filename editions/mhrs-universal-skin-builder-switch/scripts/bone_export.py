@@ -99,7 +99,7 @@ def bundle(stage,name,preview,verification,bone_map):
     sources.extend(sorted((stage/'bones').glob('*/*.json')))
     items={('candidate/'+f.relative_to(stage).as_posix() if stage in f.parents else f.name):f for f in sources}
     note='请先解压本合集，不要把合集直接当成 MOD。candidate 下 PAK 与散件 ZIP 二选一。\n用 LuaBoneSystem 时，只将 candidate/bones 下的角色文件夹（内含五个 JSON）复制到你配置的自定义存放目录，刷新后选中。同一骨架五件共用偏移，勿重复叠加。\n报告和预览不参与绑定。离线候选，未实机验证。\n'
-    note='6.0.0-rc.3—switch · NSW · BC7-GOB\nSwitch：优先按对应加载器要求使用 PAK；NSW 手机移植版补丁编号须接在现有连续链之后。散件 ZIP 用于审查与支持散件的环境。\n'+note
+    note='6.0.0-rc.4—switch · NSW · BC7-GOB\nSwitch：优先按对应加载器要求使用 PAK；NSW 手机移植版补丁编号须接在现有连续链之后。散件 ZIP 用于审查与支持散件的环境。\n'+note
     note+='原模型的骨骼位置、父子关系、身材比例见 candidate/source_skeleton.json。它是测量数据，不是 LuaBoneSystem 配置。\n'
     leg_status=json.loads((stage/'manifest.json').read_bytes()).get('leg_review',{}).get('status')
     if leg_status=='EXPORT_UNVERIFIED':

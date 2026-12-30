@@ -2,7 +2,8 @@ import json,sys,tempfile,unittest
 from pathlib import Path
 ROOT=Path(__file__).resolve().parents[1]
 sys.path[:0]=[str(ROOT/'scripts'),str(ROOT/'tools')]
-import export_bug_report,package,doctor
+sys.path.insert(0,str(ROOT))
+import tool as export_bug_report,package,doctor
 
 
 class PublicTests(unittest.TestCase):

@@ -12,7 +12,7 @@ def inspect(template=None):
     out=dict(platform='STM',texture_layout='BC7-linear',python=sys.version.split()[0],modules={},tools={'blender':bool(shutil.which('blender'))},
              core_imports='not tested',blocked=[],template='not tested',static=False,physics=False)
     if sys.version_info<(3,10):out['blocked'].append('Python>=3.10')
-    for name,minimum in [('numpy',(1,24)),('PIL',(10,1))]:
+    for name,minimum in [('numpy',(1,24)),('PIL',(10,1)),('scipy',(1,10))]:
         try:
             m=importlib.import_module(name);version=m.__version__
             out['modules'][name]=version

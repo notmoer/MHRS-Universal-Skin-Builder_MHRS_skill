@@ -39,13 +39,14 @@ def template_path(value=None):
         if inventory.is_file():
             entry=json.loads(inventory.read_text('utf-8'))
             must(entry.get('platform')==PLATFORM,'内置模板平台不符')
+            must(entry.get('slot')=='f/pl279' and not inventory.is_symlink(),'模板槽位或清单异常')
             bundled=entry['files']
             must(set(bundled)==set(AUX+[Path(MESH).name,Path(MDF).name,'f_wst279.chain.48','f_wst279_drv.jcns.21']),'内置模板清单不完整')
             for n in AUX+[Path(MESH).name,Path(MDF).name]:
                 if expected:must(expected.get(n)==bundled[n],'模板登记冲突：'+n)
             expected=bundled
         if not (path/Path(MESH).name).is_file() and not expected: continue
-        for name in AUX+[Path(MESH).name,Path(MDF).name]:
+        for name in (list(bundled) if inventory.is_file() else AUX+[Path(MESH).name,Path(MDF).name]):
             f=path/name
             must(f.is_file() and not f.is_symlink() and 0<f.stat().st_size<100000000,'参考模板缺失或异常：'+name)
             if expected: must(sha_file(f)==expected.get(name),'参考模板与登记时不同：'+name)

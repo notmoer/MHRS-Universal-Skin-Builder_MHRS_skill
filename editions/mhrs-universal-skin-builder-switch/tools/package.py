@@ -1,6 +1,7 @@
 #!/usr/bin/env python3
-"""Public text-only archives. Never traverse the input, build or template directories."""
+"""Build text-only Source; add Skill only with explicit, pinned platform resources."""
 import argparse
+import json
 import hashlib
 from pathlib import Path, PurePosixPath
 import re
@@ -12,7 +13,7 @@ ROOT=Path(__file__).resolve().parents[1]
 def collect(root):
     manifest=root/'tools/public-files.txt'
     entries=manifest.read_text(encoding='utf8').splitlines()
-    if not {'scripts/run_motion.py','scripts/motion_doctor.py','motion/test.lua','motion/test_runtime.lua','motion/motion.in.lua','motion/prepare.py','motion/bake.py','motion/claude_expected.json','motion/claude.json','LICENSE','SKILL.md','README.md','tools/public-files.txt','VERSION'}<=set(entries):
+    if not {'scripts/run_motion.py','scripts/motion_doctor.py','motion/test.lua','motion/test_runtime.lua','motion/motion.in.lua','motion/prepare.py','motion/bake.py','motion/claude_expected.json','motion/claude.json','tool.py','GUIDE.md','tools/template-lock.json','LICENSE','SKILL.md','README.md','tools/public-files.txt','VERSION'}<=set(entries):
         raise ValueError('incomplete public file list')
     files={}
     for name in entries:
@@ -44,13 +45,45 @@ def archive(path,files):
             raise ValueError('zip verification failed')
 
 
+def skill_files(files, folder):
+    """Only the ten pinned files may cross the Source/Skill boundary."""
+    folder = Path(folder).expanduser().absolute()
+    lock = json.loads(files['tools/template-lock.json'])
+    names = {'f_'+n+'.mesh.2109148288' for n in ('arm279','body279','helm279','leg279','shadow','wst279')}
+    names.update({'f_helm279.user.2','f_wst279.chain.48','f_wst279.mdf2.23','f_wst279_drv.jcns.21'})
+    if lock['slot'] != 'f/pl279' or lock['platform'] != 'NSW' or set(lock['files']) != names or set(lock['bytes']) != names:
+        raise ValueError('invalid platform or template lock')
+    inv = folder/'pl279.inventory.json'
+    if inv.is_symlink() or folder.is_symlink() or not inv.is_file() or inv.stat().st_size > 16384 or json.loads(inv.read_bytes()) != lock:
+        raise ValueError('missing or mismatched pl279 inventory')
+    keep = {'tool.py','README.md','GUIDE.md','SKILL.md','VERSION','requirements.txt','LICENSE',
+            'config/default.json','assets/bone_samples/f_shadow.json','assets/bone_samples/measurements.json'}
+    dev = {'scripts/run_motion.py','scripts/motion_doctor.py','scripts/acceptance.py','scripts/audit_legacy.py'}
+    result = {k:files[k] for k in keep}
+    result.update({k:v for k,v in files.items() if k.startswith('scripts/') and k.endswith('.py') and k not in dev})
+    result['NOTICE'] = files['NOTICE.md'].replace(b'THIRD_PARTY_NOTICES.md',b'THIRD_PARTY_NOTICES')
+    result['THIRD_PARTY_NOTICES'] = files['THIRD_PARTY_NOTICES.md']
+    result['template/pl279.inventory.json'] = files['tools/template-lock.json']
+    for name in sorted(names):
+        file = folder/name
+        if file.is_symlink() or not file.is_file() or file.stat().st_size != lock['bytes'][name]:
+            raise ValueError('missing or invalid template: '+name)
+        data = file.read_bytes()
+        if hashlib.sha256(data).hexdigest() != lock['files'][name]:
+            raise ValueError('template digest mismatch: '+name)
+        result['template/'+name] = data
+    return result
+
+
 def main():
-    ap=argparse.ArgumentParser();ap.add_argument('--out',type=Path,required=True);a=ap.parse_args()
+    ap=argparse.ArgumentParser();ap.add_argument('--out',type=Path,required=True);ap.add_argument('--template',type=Path,help='verified pl279 folder; omit for Source only');a=ap.parse_args()
     files=collect(ROOT);v=files['VERSION'].decode().strip()
     if not re.fullmatch(r'\d+\.\d+\.\d+(?:-[a-z]+\.\d+)?—switch',v):raise ValueError('version')
     a.out.mkdir(exist_ok=True,parents=True);lines=[]
-    for kind in ('Source','Skill'):
-        selected={k:v for k,v in files.items() if kind=='Source' or not k.startswith(('.github/','tests/','tools/'))}
+    targets = {'Source':files}
+    if a.template is not None:
+        targets['Skill'] = skill_files(files,a.template)
+    for kind, selected in targets.items():
         path=a.out/('MHRS-pl279-'+kind+'-'+v.replace('—','.')+'.zip');archive(path,selected)
         lines.append(hashlib.sha256(path.read_bytes()).hexdigest()+'  '+path.name)
     with (a.out/'SHA256SUMS.txt').open('x',encoding='utf8') as f:f.write('\n'.join(lines)+'\n')

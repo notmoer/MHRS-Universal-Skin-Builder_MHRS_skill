@@ -1,7 +1,6 @@
 #!/usr/bin/env python3
-"""Read-only V5.2 full build directory triage. Not a PAK verifier."""
+"""Read-only full build directory triage. Not a PAK verifier."""
 import argparse
-import hashlib
 import json
 from pathlib import Path
 
@@ -18,12 +17,7 @@ def load(root, name):
     return item
 
 
-def digest(p):
-    h = hashlib.sha256()
-    with p.open('rb') as f:
-        for block in iter(lambda: f.read(1024**2), b''):
-            h.update(block)
-    return h.hexdigest()
+from core.hashutil import sha_file as digest
 
 
 def summary(root):
@@ -114,7 +108,7 @@ def summary(root):
 
 
 def main():
-    ap=argparse.ArgumentParser(description='V5.2 构建输出只读分诊')
+    ap=argparse.ArgumentParser(description='构建输出只读分诊')
     ap.add_argument('root',type=Path,help='含 pipeline_report.json 的原始输出目录')
     args=ap.parse_args()
     try:result,code=summary(args.root)

@@ -29,13 +29,13 @@
 1. **继续修复** → 保留这次原始输入、模式和参数，在全新输出目录追加 `--seam-action repair`。扩展袜类名称识别，复查闭环、侧别与骨骼支撑。仍无证据时再次询问；不要重复无变化的命令。根据诊断请用户补充原模型、材质名或明确映射。
 2. **导出当前版本** → 仅用户明确选择后，在全新输出目录追加 `--seam-action export`。保留当前可用结果，缺乏证据时不再推裙或猜绑。必须通过基础检查、物理要求与 11 姿态；不能绕过实际检测失败。导出包有 `LegUnverified` 标记，说明“接缝未完整验证”。
 
-3. **没有该部件，跳过专项** → 仅在用户确认后换新目录追加 `--seam-action skip`。保留模型、已选物理及已有配对的验证；缺失的袜口、关联膝带分区和碰撞不制作。`SKIPPED` 不是通过，`check_legs.py` 返回 2。不要把它写成静态 `--choice 3`。
+3. **没有该部件，跳过专项** → 仅在用户确认后换新目录追加 `--seam-action skip`。保留模型、已选物理及已有配对的验证；缺失的袜口、关联膝带分区和碰撞不制作。`SKIPPED` 不是通过，`tool.py legs` 返回 2。不要把它写成静态 `--choice 3`。
 
-二次选项与制作方式是不同问题。未回答二次问题时停止，不创建成品。非交互环境保留第一次报告，用新目录重跑；禁止预先设置默认导出。普通入口看到 `leg_review.status=OFFLINE_PASS` 后再核对 `check_legs.py --both`。`leg_collision` 单独记录碰撞结果，`NO_PAIR` 不是零穿模。特殊动态预设使用 Motion 命令时也只能在选择 1 后执行，子构建的等待问题由外层转交；两轮视为同一制作。
+二次选项与制作方式是不同问题。未回答二次问题时停止，不创建成品。非交互环境保留第一次报告，用新目录重跑；禁止预先设置默认导出。普通入口看到 `leg_review.status=OFFLINE_PASS` 后再核对 `tool.py legs --both`。`leg_collision` 单独记录碰撞结果，`NO_PAIR` 不是零穿模。特殊动态预设使用 Motion 命令时也只能在选择 1 后执行，子构建的等待问题由外层转交；两轮视为同一制作。
 
 ## 每次异常先查原因再修复
 
-1. 区分等待、真实错误和检查未覆盖。普通制作查看 `pipeline_report.json`、`diagnosis.json`（如有）和 `repair_report.json`；运行 `python -B scripts/check_reports.py 输出目录`。动态制作查看 `motion_report.json` 的失败步骤和对应日志。
+1. 区分等待、真实错误和检查未覆盖。普通制作查看 `pipeline_report.json`、`diagnosis.json`（如有）和 `repair_report.json`；运行 `python -B tool.py reports 输出目录`。动态制作查看 `motion_report.json` 的失败步骤和对应日志。
 2. 先复现最早失败环节，记录证据。模板和平台不符先配套；贴图路径缺失先核对源包；骨名丢失查映射和父链；形变超限查最差边、材质、动作；断层查双侧配对，裙腿相交查逐姿态统计。不要把不同问题混为一类。
 3. 在用户选定的方式内修复。能确定的只修改副本问题点；遇到多解或缺少资源时请求最少必要材料。自动搜索最多 6 次，从同一基线试算；拒绝重写原模型、无依据整片绑腰、强套其他模型预设、静默降级或放宽验证。
 4. 新目录重跑并独立回读，汇报“原因、采取的修复、前后证据、剩余问题”。普通导出也要检查 `exit 0`、`PUBLISH`、`ok=true`、`gate.publishable=true`、11 姿态、关节探针、指定物理部位及文件哈希。未通过只给诊断；离线通过不代表实机通过。
@@ -44,17 +44,17 @@
 ## 操作顺序
 
 1. 核对 PC/STM 或 Switch/NSW、可用模板和制作方式。只有截图时不能确认权重；索要原 PMX 与贴图，已有成品时同时核对源 SHA256。优先使用原模，不叠加旧版整片绑腰脚本。
-2. 在支持运行 Python 的环境解压，进入含 `scripts/` 的目录。下面是选 1 且找到双侧接缝后的示例；静态改用 `--require static`、`--choice 3`，复验去掉 `--require-physics` 且不运行 `check_legs.py`。模式 2 等待手绘回传，不是成品。每次使用新的输出目录。
+2. 在支持运行 Python 的环境解压，进入含 `scripts/` 的目录。下面是选 1 且找到双侧接缝后的示例；静态改用 `--require static`、`--choice 3`，复验去掉 `--require-physics` 且不运行 `tool.py legs`。模式 2 等待手绘回传，不是成品。每次使用新的输出目录。
 
 ```sh
 python -B scripts/doctor.py --require physics
 python -B scripts/run_pipeline.py --input model.zip --out output/leg01 --quality high --choice 1 --repair auto
 python -B scripts/verify_output.py --root output/leg01 --require-physics --json output/leg01/recheck.json
-python -B scripts/check_legs.py output/leg01 --both
+python -B tool.py legs output/leg01 --both
 ```
 
 3. `rig.leg_seams` 中 `side` 是模型自身左右。`recovered=true` 表示识别到整圈腰骨主导，`false` 表示预防性对齐；`band_vertices` 是过渡带调整数量。`paired_hip_helper` 只处理与髋点一致、同腰部父节点、左右成对的 MF_bottom 辅助骨，不会替换拟合锚点。仅在 `--choice 1 --repair auto` 且无显式骨映射时自动调整接缝。无需修改 PMX。
-4. 回读 `verification.json` 的 `diagnostics.leg_seams`：原有 11 姿态及额外 `stance`，每侧 `min_support=255`，全姿态最大距离 ≤0.1 mm。`check_legs.py` 返回 0 才能报告已验证；2 表示缺证据或未通过。单侧问题可不传 `--both`，仍需核对报告侧别。普通模型没有命中不是构建失败，也不代表腿缝已验证。
+4. 回读 `verification.json` 的 `diagnostics.leg_seams`：原有 11 姿态及额外 `stance`，每侧 `min_support=255`，全姿态最大距离 ≤0.1 mm。`tool.py legs` 返回 0 才能报告已验证；2 表示缺证据或未通过。单侧问题可不传 `--both`，仍需核对报告侧别。普通模型没有命中不是构建失败，也不代表腿缝已验证。
 5. 没有匹配时先检查袜材质名称、两侧是否为反向共边闭环、源几何是否本就缺面、是否存在显式覆盖或减面。对照时使用原始未减面模型和新目录。无法唯一配对时，不自动焊接相邻裙摆，不强行整腿单骨，不输出“已修复”。保留失败报告，重新校准后再试。
 
 ## 交付模板

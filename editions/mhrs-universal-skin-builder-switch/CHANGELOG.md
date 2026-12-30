@@ -1,5 +1,9 @@
 # CHANGELOG
 
+## 6.0.0-rc.4—switch
+
+- 发行版 Skill 内置 NSW pl279 十件模板和 SHA-256 清单，统一使用 `tool.py`，制作说明合为三份。Source 不含模板，保留独立 Motion 与测试。
+
 ## 6.0.0-rc.3—switch
 
 - RC2 的动态补偿需在游戏中另行启用脚本。自动物理现保留原模板物理，不再附带 `Pl279Motion.lua`。旧 Motion 命令仅供独立开发，默认不运行。
