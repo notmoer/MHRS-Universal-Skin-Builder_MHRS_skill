@@ -93,12 +93,13 @@ def bundle(stage,name,preview,verification,bone_map):
     sources.append(stage/'repair_report.json')
     physical=json.loads((stage/'manifest.json').read_bytes())['physics']=='template'
     if physical:
-        from physics50 import FILES
+        from physics50 import FILES,DRAPE
         sources.extend(stage/n for n in FILES)
+        if (stage/DRAPE).exists():sources.append(stage/DRAPE)
     sources.extend(sorted((stage/'bones').glob('*/*.json')))
     items={('candidate/'+f.relative_to(stage).as_posix() if stage in f.parents else f.name):f for f in sources}
     note='请先解压本合集，不要把合集直接当成 MOD。candidate 下 PAK 与散件 ZIP 二选一。\n用 LuaBoneSystem 时，只将 candidate/bones 下的角色文件夹（内含五个 JSON）复制到你配置的自定义存放目录，刷新后选中。同一骨架五件共用偏移，勿重复叠加。\n报告和预览不参与绑定。离线候选，未实机验证。\n'
-    note='6.0.0—switch · NSW · BC7-GOB\nSwitch：优先按对应加载器要求使用 PAK；NSW 手机移植版补丁编号须接在现有连续链之后。散件 ZIP 用于审查与支持散件的环境。\n'+note
+    note='6.0.0-rc.2—switch · NSW · BC7-GOB\nSwitch：优先按对应加载器要求使用 PAK；NSW 手机移植版补丁编号须接在现有连续链之后。散件 ZIP 用于审查与支持散件的环境。\n'+note
     note+='原模型的骨骼位置、父子关系、身材比例见 candidate/source_skeleton.json。它是测量数据，不是 LuaBoneSystem 配置。\n'
     leg_status=json.loads((stage/'manifest.json').read_bytes()).get('leg_review',{}).get('status')
     if leg_status=='EXPORT_UNVERIFIED':
@@ -107,6 +108,9 @@ def bundle(stage,name,preview,verification,bone_map):
         note='SKIPPED：按选择跳过缺失的双腿接缝及相关膝带分区、碰撞专项，不表示双腿验证通过。\n'+note
     if physical:
         info=json.loads((stage/'physics_report.json').read_bytes())
+        if info.get('drape'):
+            require(sha_file(stage/DRAPE)==info['drape']['sha256'],'裙摆脚本校验失败')
+            note+='同轮 candidate/Pl279Motion.lua 仅用于兼容 REFramework 的环境。穿好当前外观后手动启用动态补偿；关掉再换装。勿与其他裙摆脚本叠用，专用 Motion 工程只用工程根目录脚本。双腿代理不代表接缝验证通过。\n'
         note+='模板链加权部位：'+', '.join(info['active'])+'；未启用：'+(', '.join(info['inactive']) or '无')+'。仅离线骨链扰动验证，非 PMX 求解器。详见 physics_report.json 与 physics_weights.png。\n'
     else:
         note+='无局部物理成品：保留人体动作与模板骨表，头发、裙摆、胸部随人体骨骼运动；未给 MhBone_* 分配权重，不附带 CHAIN/JCNS。无需 Blender 回传。\n'

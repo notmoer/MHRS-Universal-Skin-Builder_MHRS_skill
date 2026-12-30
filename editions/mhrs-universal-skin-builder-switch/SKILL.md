@@ -2,7 +2,7 @@
 name: mhrs-universal-skin-builder-switch
 description: 仅制作 Nintendo Switch / NSW 手机移植版 外观。精简不同性别、体型人形 PMX 的源骨映射，对齐并重绑女性公会十字 f/pl279 模板；不改原模型。将完整人形 PMX 或带贴图 ZIP 转为 NSW 女性公会十字 pl279 外观。支持腰臀接缝和大腿与袜口绑定断层修复、大腿穿模分析、裙摆动态补偿、发根重绑、静态、自动局部物理和 Blender 手绘回传，离线验证，不安装。
 ---
-# MHRS Universal Skin Builder 6.0.0—switch
+# MHRS Universal Skin Builder 6.0.0-rc.2—switch
 
 只输出 Nintendo Switch / NSW 手机移植版，资源前缀 natives/NSW/，TEX.28 使用 BC7-GOB。用户需要另一个平台请使用对应技能，不得通过仅改名、替换目录来跨端。请核对 manifest.platform、verification.platform、贴图及 PAK 全路径哈希。
 
@@ -11,6 +11,8 @@ description: 仅制作 Nintendo Switch / NSW 手机移植版 外观。精简不�
 **绑定规则**：人体使用女性 pl279 骨架与模板表面蒙皮。PMX 用于拟合、部位识别和局部物理分配，禁止把原人体权重直接写回。不要将“增加角色物理”误解为追加不兼容的 PMX 骨号。独立回读检查 `bones.template_binding`；物理部位以 `physics.active` 为准。参见[模板绑定](docs/TEMPLATE_BINDING.md)。
 
 **腰臀接缝**：原流程内检查对齐后的腰髋边界，不要求袜类材质或新增参数。仅同步有反向配对和连续性证据的缝边，不覆盖袖口与手绘物理。独立回读 `verification.json → diagnostics.waist_seams`，分别列明 `VERIFIED`（已确认的配对通过）或 `NOT_APPLICABLE`（无适用配对，不算通过）。不能用腿部状态替代腰部回读，仍需原有 11 姿态验收。
+
+**眼区与裙摆**：制作时按材质名和贴图名识别眼部，清理低透明残留并修正 BC7 全透明背景；不按黑色删面。核对 `surface.eye_cleanup` 和面部预览。自动物理命中裙摆时，合集内附 `candidate/Pl279Motion.lua`，按本次成品的骨权重生成。兼容 REFramework 时只加载这一份，穿好外观后手动开启，调节自然下垂和推裙强度，检查前后跨步的后裙大腿计数；换装前关闭。勿与专用动态脚本叠加。未加载脚本时只有原模板物理。`physics_report.json → drape` 记录后摆骨和腿部代理，非实机证明。
 
 ## 每次新制作必须先让用户选择
 

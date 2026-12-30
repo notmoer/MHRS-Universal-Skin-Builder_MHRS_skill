@@ -27,6 +27,21 @@ def mock_mdf():
 
 
 class TextureTest(unittest.TestCase):
+    def test_eye_mask_survives_bc7(self):
+        src=Path('eyes.png')
+        self.assertIsNone(tex_build._eye_policy('眼罩',src))
+        for name,expected in [('眼睫毛',0),('虹膜',5),('眼睛高光',5)]:
+            tile=Image.new('RGBA',(8,8),(0,0,0,0))
+            tile.putpixel((0,0),(0,0,0,255));tile.putpixel((7,7),(255,255,255,5))
+            info=dict(eye_policy=tex_build._eye_policy(name,src),ranges=[])
+            tex_build._clean_eye(tile,info)
+            self.assertEqual(tile.getpixel((7,7))[3],expected)
+            mask=tex_build.atlas([info],8,'ALP',tile)
+            out=tex_io.decode(tex_io.encode(mask,98),98)
+            self.assertEqual(out[0,0,0],255)
+            self.assertEqual(out[0,1,0],0)
+            self.assertEqual(out[4,0,0],0)
+
     def test_gob_offsets(self):
         blocks = np.arange(64*32*16, dtype=np.uint32).reshape(64,32,16)
         blocks = ((blocks//16 + blocks//512*3) % 251).astype(np.uint8)

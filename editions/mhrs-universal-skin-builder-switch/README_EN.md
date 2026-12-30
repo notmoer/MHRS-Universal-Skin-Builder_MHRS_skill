@@ -1,4 +1,4 @@
-**6.0.0—switch | Nintendo Switch / NSW 手机移植版** — `natives/NSW/`, TEX.28 `BC7-GOB`. Use the matching game loader. Not tested in-game.
+**6.0.0-rc.2—switch | Nintendo Switch / NSW 手机移植版** — `natives/NSW/`, TEX.28 `BC7-GOB`. Use the matching game loader. Not tested in-game.
 
 Waist and hip seams are checked during fitting and verified on the exported mesh. No extra option or stocking material is required. Only continuous, oppositely oriented boundary pairs are eligible. In `verification.json → diagnostics.waist_seams`, `VERIFIED` applies only to the selected seams; `NOT_APPLICABLE` means no eligible pairs, not a pass. Leg checks and all 11 pose gates still apply as before.
 

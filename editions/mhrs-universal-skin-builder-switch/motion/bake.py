@@ -20,7 +20,9 @@ def basis(W):
  def pt(n):return W[s.idx[n],:3,3]
  def norm(x):return x/np.linalg.norm(x)
  origin=pt('Waist_00');x=norm(pt('L_Leg_00')-pt('R_Leg_00'));z=norm(np.cross(x,pt('Spine_00')-origin));return origin,np.stack([x,np.cross(z,x),z],1)
-o,axes=basis(s.bind);samples=[]
+import physics50
+skirts={q['name']:q for q in physics50.skirt_samples(m,s,active)}
+samples=[]
 for i in s.order:
  n=s.names[i]
  for kind in ('hair','skirt'):
@@ -30,10 +32,7 @@ for i in s.order:
    assert q['parent']=='Head_00'
    if n==q['bones'][0]:continue
   else:
-   w=((sk[:,:8]==m.skin_bone_names.index(n))*sk[:,8:]).sum(1);v=(xyz[w>0]-o)@axes;w=w[w>0];center=np.average(v,0,weights=w);cloud=[]
-   for subset in np.array_split(np.argsort(v[:,1]),min(len(v),6)):
-    target=np.average(v[subset],0,weights=w[subset]);k=subset[np.linalg.norm(v[subset]-target,axis=1).argmin()];cloud.append(vec(v[k]))
-   row.update(x=center[0],z=center[2],rest=vec((s.bind[i,:3,3]-o)@axes),cloud=cloud)
+   row=skirts[n]
   samples.append(row)
 assert all(any(q['kind']==part for q in samples) for part in ('hair','skirt'))
 code=(here/'motion.in.lua').read_text().replace('__SAMPLES__',lua(samples)).replace('__RATIOS__',lua(ratios))

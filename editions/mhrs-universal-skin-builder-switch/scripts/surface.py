@@ -177,6 +177,10 @@ def build(data, pmx, template, model_id, size):
             files[path] = tex_io.encode(image, fmt)
             report['atlases'].append(dict(slot=sl, channel=ch, path=path, fmt=fmt,
                                           size=list(image.size), bytes=len(files[path])))
+    eyes = [dict(info['eye_audit'], slot=sl) for sl, bucket in enumerate(buckets)
+            for info in bucket if 'eye_audit' in info]
+    report['eye_cleanup'] = dict(encoding='ALP_RGBA_equal', tiles=eyes,
+                                 cleared_pixels=sum(t['cleared_pixels'] for t in eyes))
     return files, uv, slots, report
 
 

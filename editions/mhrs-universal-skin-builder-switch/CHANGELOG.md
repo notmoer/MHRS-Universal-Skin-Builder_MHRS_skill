@@ -1,5 +1,14 @@
 # CHANGELOG
 
+## 6.0.0-rc.2—switch
+
+- 清理眼区透明遮挡。基于既有骨骼实现自动物理下垂，并补偿后裙摆与大腿的碰撞。
+- 运行时需启用同轮生成的 Lua 脚本才能应用动态补偿。离线检查不等于实机验证。
+- Cleans up transparent layers that obscure the eyes. Adds automatic drape and rear skirt–thigh collision compensation using existing bones.
+- Enable the Lua script from the same build for runtime adjustments. Offline checks do not replace in-game testing.
+
+> GitHub 标签变更 / Tag change: `v6.0.0` → `v6.0.0-rc.1`.
+
 ## 6.0.0—switch
 
 - 腰臀接缝纳入已有拟合、修复和独立回读流程。按对齐后腰髋区域的反向边与连续性证据同步位置和蒙皮，调整局部过渡，不强拉无证据的边界。

@@ -1,4 +1,4 @@
-**6.0.0—PC | PC / Steam** ・ 资源 `natives/STM/`，贴图 `BC7-linear`。PC：优先使用散件 ZIP（根目录 natives/STM/），交给兼容 MHRS 的 PC 模组管理器。PAK 为独立校验及兼容加载器备选，不能直接当作 NS 补丁包。 不自动安装。
+**6.0.0-rc.2—PC | PC / Steam** ・ 资源 `natives/STM/`，贴图 `BC7-linear`。PC：优先使用散件 ZIP（根目录 natives/STM/），交给兼容 MHRS 的 PC 模组管理器。PAK 为独立校验及兼容加载器备选，不能直接当作 NS 补丁包。 不自动安装。
 
 腰臀接缝检查已并入原拟合和成品回读，无需新增参数，不依赖袜类材质。查看 `verification.json → diagnostics.waist_seams`：`VERIFIED` 仅覆盖确认的缝边，`NOT_APPLICABLE` 表示无适用配对。详见下方教程第 7 节。
 

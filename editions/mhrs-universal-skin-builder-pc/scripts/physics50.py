@@ -192,12 +192,104 @@ def report(mesh,chains,plan,stats,digest):
     return dict(format='PL279-TEMPLATE-1',runtime='UNVERIFIED',source_sha256=digest,mesh_sha256=sha_bytes(mesh.b),active=active,inactive=sorted(set(PARTS)-set(active)),transfer=stats,chains=chains,plan=plan,probe='FK 0.07/0/0.035 rad; not a solver or collision test')
 
 
+DRAPE='Pl279Motion.lua'
+
+
+def _lua(value):
+    if isinstance(value,dict):return '{'+','.join(k+'='+_lua(v) for k,v in value.items())+'}'
+    if isinstance(value,list):return '{'+','.join(map(_lua,value))+'}'
+    if isinstance(value,str):return json.dumps(value)
+    check(np.isfinite(value),'non-finite motion coefficient')
+    return '%.9g'%value
+
+
+def _leg_ratios(mesh,sk):
+    # Estimate the surface in the middle of each segment, excluding skirt skin.
+    stream=mesh.streams[4];xyz=mesh.streams[0].view('<f4');ratios={};evidence={}
+    def at(n):return sk.bind[sk.idx[n],:3,3]
+    for side in 'LR':
+        ratios[side]=[]
+        for i in (0,1):
+            name=side+'_Leg_0'+str(i);start=at(name);axis=at(side+'_Leg_0'+str(i+1))-start
+            length=np.linalg.norm(axis);check(.16<length<.84,'leg length')
+            use=(stream[:,0]==mesh.skin_bone_names.index(name))&(stream[:,8]>=160)
+            p=xyz[use]-start;t=p@axis/(axis@axis)
+            d=np.linalg.norm(p-t[:,None]*axis,axis=1)/length
+            d=d[(t>.2)&(t<.75)&(d>.035)&(d<.35)]
+            measured=len(d)>=16
+            ratio=float(np.clip(np.percentile(d,90),.12,.25 if not i else .20)) if measured else (.16 if not i else .13)
+            ratios[side].append(ratio)
+            evidence[name]=dict(samples=len(d),radius_mm=round(float(length*ratio*1000),2),
+                                method='skin_p90' if measured else 'estimated_proxy')
+    return ratios,evidence
+
+
+def skirt_samples(mesh,sk,report):
+    """Sample actual skinned fabric, including both sides of wide back panels."""
+    def at(name):return sk.bind[sk.idx[name],:3,3]
+    def unit(x):return x/np.linalg.norm(x)
+    def vec(x):return dict(zip('xyz',map(float,x)))
+    o=at('Waist_00');x=unit(at('L_Leg_00')-at('R_Leg_00'))
+    z=unit(np.cross(x,at('Spine_00')-o));axes=np.stack([x,np.cross(z,x),z],1)
+    xyz=mesh.streams[0].view('<f4');skin=mesh.streams[4];samples=[]
+    active=set(report['active']['skirt']['bones'])
+    for i in sk.order:
+        n=sk.names[i]
+        if n not in active:continue
+        chain=next(g for g in report['chains'] if n in g['skin'] and g['part']=='skirt')
+        rest=(at(n)-o)@axes
+        ids,cols=np.nonzero((skin[:,:8]==mesh.skin_bone_names.index(n))&(skin[:,8:]>0))
+        p=(xyz[ids]-o)@axes;w=skin[ids,cols+8];center=np.average(p,0,weights=w)
+        if np.linalg.norm(center[[0,2]])<.005:center=rest
+        check(np.linalg.norm(center[[0,2]])>.001,'invalid skirt direction')
+        # Keep the original six stratified samples. Add the nearest true fabric
+        # point per thigh/height band, not an average inside a hollow skirt.
+        cloud=[];extra=[]
+        for sub in np.array_split(np.argsort(p[:,1]),min(len(p),6)):
+            target=np.average(p[sub],0,weights=w[sub]);k=sub[np.linalg.norm(p[sub]-target,axis=1).argmin()]
+            cloud.append(vec(p[k]))
+        rear=rest[2]<-.01 or center[2]<-.01
+        for side in 'LR':
+            a,b=[(at(side+'_Leg_0'+str(t))-o)@axes for t in (0,1)]
+            axis=b-a;t=(p-a)@axis/(axis@axis);dist=np.linalg.norm(p-a-t[:,None]*axis,axis=1)
+            for low in (0.,.25,.5,.75):
+                ok=(t>=low)&(t<low+.25)&(w>=max(1,w.max()*.12))
+                if rear:ok &= p[:,2]<0
+                sub=np.flatnonzero(ok)
+                if len(sub):
+                    v=vec(p[sub[dist[sub].argmin()]])
+                    if v not in extra and v not in cloud:extra.append(v)
+        samples.append(dict(name=n,kind='skirt',depth=(chain['bones'].index(n)+1)/len(chain['bones']),
+                            phase=.12*(chain['id']%4),x=center[0],z=center[2],rest=vec(rest),cloud=cloud,
+                            thigh=extra,rear=int(rear)))
+    check(active=={q['name'] for q in samples} and samples,'incomplete skirt coverage')
+    return samples
+
+
+def drape(mesh,result,manual):
+    from pathlib import Path
+    if manual or 'skirt' not in result['active']:return None
+    sk=diagnose._Rig(mesh);samples=skirt_samples(mesh,sk,result);ratios,evidence=_leg_ratios(mesh,sk)
+    text=(Path(__file__).resolve().parents[1]/'motion/motion.in.lua').read_text(encoding='utf8')
+    code=(text.replace('__SAMPLES__',_lua(samples)).replace('__RATIOS__',_lua(ratios))
+          .replace('cc10a36a1f',result['source_sha256'][:10]).replace('Claude','pl279')
+          .replace('hair=true,skirt=true','hair=false,skirt=true')).encode('utf8')
+    result['drape']=dict(file=DRAPE,sha256=sha_bytes(code),default_enabled=False,mode='REFramework',
+                         bones=len(samples),rear=[q['name'] for q in samples if q['rear']],
+                         points=sum(len(q['cloud'])+len(q['thigh']) for q in samples),
+                         legs=evidence,runtime='UNVERIFIED')
+    return code
+
+
 def export(stage,mesh,ctx,digest):
     np.savez_compressed(stage/FILES[1],**ctx['trace'])
     result=report(mesh,ctx['chains'],ctx['plan'][0],ctx['stats'],digest)
+    code=drape(mesh,result,ctx.get('manual'))
+    if code:(stage/DRAPE).write_bytes(code)
     (stage/FILES[0]).write_text(json.dumps(result,ensure_ascii=False,allow_nan=False,indent=2),encoding='utf8')
     heatmap(mesh,ctx['chains'],stage/FILES[2])
-    return dict(required=result['plan']['required'],manual=bool(ctx.get('manual')),files={n:sha_file(stage/n) for n in FILES})
+    names=FILES+((DRAPE,) if code else ())
+    return dict(required=result['plan']['required'],manual=bool(ctx.get('manual')),files={n:sha_file(stage/n) for n in names})
 
 
 def verify(root,mesh,ref,chains,man):
@@ -221,5 +313,10 @@ def verify(root,mesh,ref,chains,man):
     j,w,stats=split(ref,plan,base[:,:8],base[:,8:]);check(np.array_equal(np.column_stack([j,w])[source],mesh.streams[4]),'蒙皮回算不一致')
     if spec.get('manual') is True:manual50.check_transfer(plan,stats,j,w,ref)
     result=report(mesh,chains,plan[0],stats,man['source_sha256'])
+    code=drape(mesh,result,spec.get('manual'));path=root/DRAPE
+    check(set(spec['files'])==set(FILES)|({DRAPE} if code else set()),'motion manifest mismatch')
+    check(not path.is_symlink() and (path.is_file() and path.stat().st_size==len(code) and
+          path.read_bytes()==code and sha_bytes(code)==spec['files'][DRAPE] if code else not path.exists()),
+          'skirt script differs from final skin')
     check(result==json.loads((root/FILES[0]).read_bytes()),'物理报告回算不符')
-    return dict(ok=True,active=result['active'],inactive=result['inactive'],runtime='UNVERIFIED')
+    return dict(ok=True,active=result['active'],inactive=result['inactive'],drape=result.get('drape'),runtime='UNVERIFIED')

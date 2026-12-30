@@ -88,6 +88,37 @@ def _inputs(data, root):
         yield mi, count//3, src, rgba, maps, ambiguous
 
 
+def _eye_policy(name, src):
+    if not src:
+        return None
+    label = name + ' ' + src.stem
+    if re.search(r'眼镜|眼鏡|眼罩|glasses|eyepatch', label, re.I):
+        return None
+    if not re.search(r'睫|眉|まつげ|まつ毛|まゆ|アイライン|lash|brow|瞳|眼|虹膜|虹彩|巩膜|鞏膜|白目|黒目|目玉|^目 |eye|iris|pupil|sclera', label, re.I):
+        return None
+    if re.search(r'高光|ハイライト|highlight|glint|catchlight', label, re.I):
+        return ('highlight', 0)
+    if re.search(r'睫|眉|眼线|眼線|まつげ|まつ毛|まゆ|アイライン|lash|brow|eyeliner', label, re.I):
+        return ('line', 7)
+    return ('eye', 2)
+
+
+def _clean_eye(image, info):
+    role, cutoff = info['eye_policy']
+    alpha = image.getchannel('A')
+    hist = alpha.histogram()
+    # Require both a near-transparent background and a visible core.
+    removed = 0
+    if cutoff and sum(hist[:cutoff+1])*100 >= image.width*image.height and sum(hist[64:]):
+        removed = sum(hist[1:cutoff+1])
+        if removed:
+            image.putalpha(alpha.point([0 if a <= cutoff else a for a in range(256)]))
+    info['eye_audit'] = dict(role=role, cutoff_u8=cutoff, zero_before=hist[0],
+                             cleared_pixels=removed, zero_after=hist[0]+removed,
+                             tile_pixels=image.width*image.height,
+                             materials=[rec['material'] for _,rec in info['ranges']])
+
+
 def layout(data, pmx, channels, size):
     """Assign each unique source/tint to an atlas, keeping adjacent PMX ranges separate."""
     faces = np.asarray(data['faces'], dtype=np.int64).reshape(-1,3)
@@ -107,7 +138,8 @@ def layout(data, pmx, channels, size):
         if not rough_source and data.get('infer_roughness') and not set(ambiguous).intersection({'R','MRA','ORM','RMA','GLOSS'}):
             if math.isfinite(power) and 0<power<=10000 and max(pm.get('specular',[0]))>0:
                 fallback=round(255*math.sqrt(2/(power+2)))
-        key = src, rgba, fallback
+        eye_policy = _eye_policy(pm['name'], src)
+        key = src, rgba, fallback, eye_policy
         if key not in groups:
             alpha = rgba[3] < 255 or 'ALP' in maps
             # Prioritize explicit alpha tests for opacity maps. Balance the other
@@ -115,7 +147,8 @@ def layout(data, pmx, channels, size):
             candidates = [i for i, ch in enumerate(channels) if ('ALP' in ch) == alpha]
             sl = min(candidates or range(len(channels)), key=lambda i: (len(buckets[i]), i))
             groups[key] = sl
-            buckets[sl][key] = dict(src=src, rgba=rgba, maps=maps, ranges=[],pmx_rough=fallback)
+            buckets[sl][key] = dict(src=src, rgba=rgba, maps=maps, ranges=[],pmx_rough=fallback,
+                                    eye_policy=eye_policy)
         sl = groups[key]
         if cur+count > len(uv):
             raise ValueError('PMX material range exceeds mesh')
@@ -213,6 +246,8 @@ def _tile(info, ch):
             result = ImageChops.multiply(_read(src, wh, 'RGBA'), result)
         if 'ALP' in maps:
             result.putalpha(ImageChops.multiply(result.getchannel('A'), _read(maps['ALP'], wh, 'L')))
+        if info.get('eye_policy'):
+            _clean_eye(result, info)
         return result
     if ch == 'NRMR':
         result = Image.new('RGBA', wh, NEUTRAL[ch])
@@ -232,7 +267,8 @@ def atlas(bucket, size, ch, base=None):
     if not bucket:
         return Image.new('RGBA', (8,8), NEUTRAL[ch])
     if ch == 'ALP':
-        return base.getchannel('A').convert('RGBA')
+        # Mode 6 shares A's endpoint LSB across RGBA. A=255 turns red 0 into 1.
+        return Image.merge('RGBA', [base.getchannel('A')]*4)
     keys = {'N','R','MRA','ORM','RMA','GLOSS'} if ch == 'NRMR' else {ch}
     if ch != 'ALBD' and not any(keys.intersection(t['maps']) or (ch=='NRMR' and t.get('pmx_rough') is not None) for t in bucket):
         return Image.new('RGBA', (8,8), NEUTRAL[ch])

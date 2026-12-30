@@ -70,7 +70,7 @@ def main():
     root=b.safe_out(args.out).resolve();src=args.input.resolve()
     if any(root.is_relative_to(src.parent/k) for k in ('textures','PBR')):parser.error('输出不能写入输入贴图目录')
     if root.exists() or not __debug__:parser.error('需全新目录且不能使用 -O')
-    root.mkdir(parents=True);report=dict(version='6.0.0',platform=PLATFORM,texture_layout=LAYOUT,slot='f/pl279',ok=False,stage='INPUT',runtime_verified=False,build_status='BLOCKED')
+    root.mkdir(parents=True);report=dict(version='6.0.0-rc.2',platform=PLATFORM,texture_layout=LAYOUT,slot='f/pl279',ok=False,stage='INPUT',runtime_verified=False,build_status='BLOCKED')
     def step(label,program,*params):
         report['stage']=label;log=root/(label+'.log')
         with log.open('x') as out:
@@ -101,7 +101,7 @@ def main():
         if profile['name']=='Claude':
             must(data==read(M/'claude_expected.json'),'Claude 回归基线不符')
             must(audit['source_sha256']=='cc10a36a1f5b499958cfdef10a6287a0cbaf2dd10ad7718336d0e2d695d537e6' and audit['changed']==16491,'重绑结果漂移')
-            must(report['lua_sha256']=='fe5613007ecf568cd2665c517a263ce8b91ea402094f1e27a78f73ec10ba6977','Lua 与 v2 不一致')
+            must(report['lua_sha256']=='2214e8abb75e2663582661c7b6069c4003aefc3cc508bcc52a3d778628ab70b1','Lua 与 rc.2 回放不一致')
         report.update(ok=True,stage='COMPLETE',build_status='OFFLINE_PASS')
     except subprocess.CalledProcessError as e:
         child=root/report['stage']/'pipeline_report.json'

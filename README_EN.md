@@ -2,9 +2,9 @@
 
 [简体中文](README.md) · English
 
-**v6.0.0 · PC / Steam and Switch / NSW**
+**v6.0.0-rc.2 · PC / Steam and Switch / NSW**
 
-[Download v6.0.0 and read the release notes](https://github.com/notmoer/MHRS-Universal-Skin-Builder_MHRS_skill/releases/tag/v6.0.0). Waist and hip seam repair runs in the existing pipeline without new scripts or flags. See `diagnostics.waist_seams` for readback results.
+[Download the prerelease and see the comparison](https://github.com/notmoer/MHRS-Universal-Skin-Builder_MHRS_skill/releases/tag/v6.0.0-rc.2). Eye opacity cleanup runs during conversion. When automatic physics detects an active skirt, enable the generated `Pl279Motion.lua` in a compatible REFramework environment for additional drape and rear-panel thigh collision response.
 
 ## 项目介绍 / Overview
 
@@ -95,7 +95,7 @@ Check `pipeline_report.json` for `PUBLISH` and `publishable=true` before opening
 
 The tool supports skeleton adaptation, high-density mesh decimation, regional skin-weight repair, atlas repacking, and output read-back. Results are written to a new output directory. `PUBLISH` and `publishable=true` mean offline checks passed and **do not represent in-game validation**. Do not load PAK and loose files together.
 
-## 当前版本局限 / Limitations in v6.0.0
+## 当前版本局限 / Limitations in v6.0.0-rc.2
 
 - **槽位与格式 / Slot and format** — 仅支持女性公会十字 `pl279`。不直接导入 FBX、VRM 或普通 `.blend`；回传仅接受本工具导出的工程。<br>
   Only the female Guild Cross slot (`pl279`) is supported. FBX, VRM and arbitrary Blender files are not direct inputs. Only projects exported by this tool can be resumed.

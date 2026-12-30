@@ -1,5 +1,11 @@
 # CHANGELOG
 
+## 6.0.0-rc.2 — PC & Switch
+
+- 修复 BC7 透明遮罩的零值偏差，按材质名和贴图名清理眼区低透明残留，保留虹膜和高光。[眼部对比图](docs/images/eye-comparison-6.0.0-rc.2.jpg)
+- 自动物理在已有裙骨上采样双侧大腿和后摆，生成可选 `Pl279Motion.lua`。自然下垂和动态碰撞补偿需手动启用；不改变原模板骨表。
+- Fix zero-opacity encoding and clean up eye masks. Automatic physics now generates optional drape and rear-panel thigh collision support on existing skirt bones. Offline checks only; not tested in-game.
+
 ## 6.0.0 — PC & Switch
 
 - 新增：原流程自动匹配腰臀连续反向边，统一缝点位置与量化蒙皮，独立回读成品 UV 拆点。教程第 7 节说明 `diagnostics.waist_seams`。

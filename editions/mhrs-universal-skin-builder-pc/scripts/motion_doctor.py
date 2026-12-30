@@ -13,7 +13,7 @@ import verify_output as v
 def inspect(src, profile=None, out=None):
     check = doctor.inspect()
     errors = list(check['blocked'])
-    result = dict(version='6.0.0', platform=v.PLATFORM, texture_layout=v.LAYOUT,
+    result = dict(version='6.0.0-rc.2', platform=v.PLATFORM, texture_layout=v.LAYOUT,
                   blocked=errors, runtime_verified=False, tools={}, ready=False)
     if not __debug__:
         errors.append('禁止关闭 Python 断言')

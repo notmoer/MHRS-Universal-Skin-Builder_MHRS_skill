@@ -1,7 +1,9 @@
 -- Claude / f_wst279 / cc10a36a1f. Standalone; never writes equipment, body joints or files.
 local samples=__SAMPLES__
 local ratios=__RATIOS__
-local cfg={hair=true,skirt=true,wind=1.0,push=1.0}
+local cfg={hair=true,skirt=true,wind=1.0,push=1.0,drape=1.0}
+local hasHair=false
+for _,sample in ipairs(samples) do if sample.kind=='hair' then hasHair=true end end
 local abs,sqrt,sin,exp=math.abs,math.sqrt,math.sin,math.exp
 local function v(x,y,z) return {x=x,y=y,z=z} end
 local zero=v(0,0,0)
@@ -55,7 +57,14 @@ local function advance(state,p,dt,cfg)
     state.vel=blend(state.vel or zero,limit(vel,5),1-exp(-dt*8))
     local gust=cap((len(state.vel)-.07)/3.5,0,1)
     state.phase=(state.phase or 0)+dt*(3.1+gust*.95)
-    local output,contacts={},0
+    local output,contacts,backHits={},0,0
+    -- Relative knee travel also catches stationary turns and running in place.
+    local speed=0
+    for _,i in ipairs({1,3}) do
+        if state[i] then speed=math.max(speed,len(sub(legs[i].a,state[i]))/dt) end
+        state[i]=legs[i].a
+    end
+    state.stride=math.max(cap(speed/1.8,0,1),gust,(state.stride or 0)*exp(-dt*10))
     for _,q in ipairs(samples) do
         local goal=zero; local hair=q.kind=='hair'
         if hair and cfg.hair then
@@ -65,18 +74,48 @@ local function advance(state,p,dt,cfg)
         elseif not hair and cfg.skirt then
             local outward=unit(project(v(q.x,0,q.z)))
             local offset=sub(p[q.name],add(origin,project(q.rest)))
-            local strongest=zero
+            local strongest,behind=zero,zero
+            local rear=q.rear==1
+            local shift=add(origin,limit(offset,.045))
             for _,a in ipairs(q.cloud) do
-                local point=add(add(origin,project(a)),limit(offset,.045))
-                for _,c in ipairs(legs) do
+                local point=add(shift,project(a))
+                for i,c in ipairs(legs) do
                     local f,hit=force(point,outward,c);contacts=contacts+hit
                     if dot(f,f)>dot(strongest,strongest) then strongest=f end
+                    if rear and i%2==1 and hit>0 then
+                        backHits=backHits+1
+                        if dot(f,f)>dot(behind,behind) then behind=f end
+                    end
+                end
+            end
+            -- Additional inner surface samples for both thighs. Never use the
+            -- front-panel fold suppression to switch off a trailing thigh.
+            local moving=state.stride
+            if moving>0 then
+                for _,a in ipairs(q.thigh) do
+                    local point=add(shift,project(a))
+                    for i=1,3,2 do
+                        local f,hit=force(point,outward,legs[i]);contacts=contacts+hit
+                        if rear then backHits=backHits+hit end
+                        f=mul(f,moving)
+                        if dot(f,f)>dot(strongest,strongest) then strongest=f end
+                        if rear and dot(f,f)>dot(behind,behind) then behind=f end
+                    end
                 end
             end
             goal=limit(mul(strongest,cfg.push*(.64+.48*q.depth)),.062)
             -- Raised knees slide underneath cloth. Avoid shoving the front panel into a folded leg.
             local side=mul(x,dot(goal,x)*(.65+.35*dual))
             goal=mul(blend(goal,side,lateral),1-fold)
+            if rear and len(behind)>0 then
+                local back=limit(mul(behind,cfg.push*(.64+.48*q.depth)),.062)
+                goal=blend(goal,back,moving)
+            end
+            -- Gravity acts on excess world height only. Never sink a resting
+            -- hem or stretch the root, even after a long pause or teleport.
+            local raised=cap(offset.y-.001,0,.085)
+            local fall=math.min(.044,raised*.78)*q.depth*cfg.drape
+            goal=limit(v(goal.x,goal.y-math.max(0,goal.y)*moving-fall,goal.z),.062)
         end
         -- Two cascaded exponential filters, no free-running wind while stopped.
         local old=state[q.name] or {a=zero,b=zero}
@@ -85,7 +124,7 @@ local function advance(state,p,dt,cfg)
         if (hair and not cfg.hair) or (not hair and not cfg.skirt) then old.a=zero;old.b=zero end
         state[q.name]=old;output[q.name]=old.b
     end
-    return state,output,contacts
+    return state,output,contacts,backHits
 end
 if not re then return {advance=advance,samples=samples,config=cfg,len=len} end
 local enabled,pending=false,{}
@@ -145,6 +184,7 @@ local function tick()
     if pending.switch then enabled=not enabled;state={};identity=nil;previous=nil;message='关闭' end
     for _,k in ipairs({'hair','skirt'}) do if pending[k] then cfg[k]=not cfg[k] end end
     if pending.wind then cfg.wind=pending.wind end;if pending.push then cfg.push=pending.push end
+    if pending.drape then cfg.drape=pending.drape end
     pending={};if not enabled then return end
     local tr,key=master();if not tr then return stop('玩家不可用，已关闭') end
     local lobby=sdk.get_managed_singleton('snow.LobbyManager');if lobby and lobby:call('isOnline') then return stop('联机已关闭') end
@@ -154,7 +194,7 @@ local function tick()
     local joints=collect(tr);local p={}
     for name in pairs(required) do assert(joints[name],'缺少 '..name);p[name]=pos(joints[name]) end
     local now=os.clock();local dt=previous and now-previous or 1/60;previous=now
-    local offsets,hits;state,offsets,hits=advance(state,p,dt,cfg);state.slot=slot
+    local offsets,hits,back;state,offsets,hits,back=advance(state,p,dt,cfg);state.slot=slot
     for _,q in ipairs(samples) do
         local name=q.name;local j=joints[name];local delta=offsets[name]
         local target=add(p[name],delta);local diff=len(sub(pos(j),target))
@@ -165,7 +205,7 @@ local function tick()
             assert(len(sub(pos(j),target))<.001,'写入无效 '..name)
         end
     end
-    frame=frame+1;message=string.format('帧 %d | 胶囊 4 | 接触 %d | 写入 %d',frame,hits,#owned)
+    frame=frame+1;message=string.format('帧 %d | 接触 %d | 后裙大腿 %d | 写入 %d',frame,hits,back,#owned)
 end
 local function guard(fn)
     local ok,why=pcall(fn);if not ok then stop('已停用：'..tostring(why)) end
@@ -174,12 +214,16 @@ re.on_pre_application_entry('UpdateBehavior',function() guard(restore) end)
 re.on_pre_application_entry('PrepareRendering',function() guard(tick) end)
 re.on_script_reset(function() guard(restore) end)
 re.on_draw_ui(function()
-    if not imgui.tree_node('Claude 279 · 微风与裙摆 v2') then return end
+    if not imgui.tree_node('Claude 279 · 裙摆物理 rc.2') then return end
     imgui.text(message)
     if imgui.button(enabled and '关闭动态补偿' or '启用动态补偿') then pending.switch=true end
-    if imgui.button(cfg.hair and '发梢微风：开' or '发梢微风：关') then pending.hair=true end
-    local changed,value=imgui.slider_float('微风强度',cfg.wind,0,1.5);if changed then pending.wind=value end
+    local changed,value
+    if hasHair then
+        if imgui.button(cfg.hair and '发梢微风：开' or '发梢微风：关') then pending.hair=true end
+        changed,value=imgui.slider_float('微风强度',cfg.wind,0,1.5);if changed then pending.wind=value end
+    end
     if imgui.button(cfg.skirt and '腿部推裙：开' or '腿部推裙：关') then pending.skirt=true end
     changed,value=imgui.slider_float('推裙强度',cfg.push,0,1.5);if changed then pending.push=value end
+    changed,value=imgui.slider_float('自然下垂',cfg.drape,0,1.5);if changed then pending.drape=value end
     imgui.tree_pop()
 end)

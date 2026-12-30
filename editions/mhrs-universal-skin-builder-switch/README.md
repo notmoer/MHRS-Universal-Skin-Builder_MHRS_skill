@@ -1,4 +1,4 @@
-**6.0.0—switch | Nintendo Switch / NSW 手机移植版** ・ 资源 `natives/NSW/`，贴图 `BC7-GOB`。Switch：优先按对应加载器要求使用 PAK；NSW 手机移植版补丁编号须接在现有连续链之后。散件 ZIP 用于审查与支持散件的环境。 不自动安装。
+**6.0.0-rc.2—switch | Nintendo Switch / NSW 手机移植版** ・ 资源 `natives/NSW/`，贴图 `BC7-GOB`。Switch：优先按对应加载器要求使用 PAK；NSW 手机移植版补丁编号须接在现有连续链之后。散件 ZIP 用于审查与支持散件的环境。 不自动安装。
 
 腰臀接缝检查已并入原拟合和成品回读，无需新增参数，不依赖袜类材质。查看 `verification.json → diagnostics.waist_seams`：`VERIFIED` 仅覆盖确认的缝边，`NOT_APPLICABLE` 表示无适用配对。详见下方教程第 7 节。
 
