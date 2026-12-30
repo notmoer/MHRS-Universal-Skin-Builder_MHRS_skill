@@ -70,7 +70,7 @@ def main():
     root=b.safe_out(args.out).resolve();src=args.input.resolve()
     if any(root.is_relative_to(src.parent/k) for k in ('textures','PBR')):parser.error('输出不能写入输入贴图目录')
     if root.exists() or not __debug__:parser.error('需全新目录且不能使用 -O')
-    root.mkdir(parents=True);report=dict(version='6.0.0-rc.2',platform=PLATFORM,texture_layout=LAYOUT,slot='f/pl279',ok=False,stage='INPUT',runtime_verified=False,build_status='BLOCKED')
+    root.mkdir(parents=True);report=dict(version='6.0.0-rc.3',platform=PLATFORM,texture_layout=LAYOUT,slot='f/pl279',ok=False,stage='INPUT',runtime_verified=False,build_status='BLOCKED')
     def step(label,program,*params):
         report['stage']=label;log=root/(label+'.log')
         with log.open('x') as out:

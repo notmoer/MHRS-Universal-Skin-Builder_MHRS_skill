@@ -1,4 +1,4 @@
-**6.0.0-rc.2—PC | PC / Steam** — `natives/STM/`, TEX.28 `BC7-linear`. Use the matching game loader. Not tested in-game.
+**6.0.0-rc.3—PC | PC / Steam** — `natives/STM/`, TEX.28 `BC7-linear`. Use the matching game loader. Not tested in-game.
 
 Waist and hip seams are checked during fitting and verified on the exported mesh. No extra option or stocking material is required. Only continuous, oppositely oriented boundary pairs are eligible. In `verification.json → diagnostics.waist_seams`, `VERIFIED` applies only to the selected seams; `NOT_APPLICABLE` means no eligible pairs, not a pass. Leg checks and all 11 pose gates still apply as before.
 
@@ -12,9 +12,11 @@ Reduce redundant source bone influences for rigged bodies of different proportio
 
 Offline PMX outfit conversion for the female Guild Cross slot `pl279` in the STM resource layout of Monster Hunter Rise: Sunbreak. This independent project is not affiliated with Capcom. No game installation, save editing or automatic uploads. The source distribution does not ship reference meshes. Provide the matching local template you are entitled to use. A reference mesh is not an input character.
 
-[Tools](技能工具.md) · [Practical tips](使用技巧.md) · [Motion and profile setup](docs/MOTION.md)
+[Tools](技能工具.md) · [Practical tips](使用技巧.md) · [Legacy Motion (standalone, opt-in development tool)](docs/MOTION.md)
 
 Choose a mode for every new build: 1 automatic physics with leg and skirt checks, 2 Blender painting, or 3 static. No selection means no build. Only mode 1 runs automatic leg repair. When bilateral seam evidence is missing, choose **Continue repair**, **Export current version** or **Skip missing checks** (`--seam-action skip`). Skipping is not a pass; existing pairs and core gates are still checked. Export still requires all ordinary checks and carries an unverified seam label.
+
+**Automatic physics** keeps the template physics and adds no Lua script. During fitting, the builder checks reliably identified skirt and leg surfaces across multiple poses. It accepts a local adjustment only if the total intersection count drops and no pose gets worse. Read `leg_collision` separately from seam verification. This offline adjustment does not reproduce real-time drape or skirt displacement.
 
 ## Quick start
 

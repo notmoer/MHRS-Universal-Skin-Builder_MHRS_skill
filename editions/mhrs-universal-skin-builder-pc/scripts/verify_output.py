@@ -98,6 +98,8 @@ def verify(root,template,preview,backend='auto'):
     ref=V4Mesh((template/Path(MESH).name).read_bytes()); geometry.validate(ref)
     m=V4Mesh(blobs[MESH]); faces=geometry.validate(m)
     if not physical:
+        import physics50
+        physics50.check_no_lua(root)
         stream=m.streams[4]
         used=np.unique(stream[:,:8][stream[:,8:]>0])
         must(not any(m.skin_bone_names[i].startswith('MhBone_') for i in used),'无物理成品混入局部物理骨正权重')
@@ -129,6 +131,12 @@ def verify(root,template,preview,backend='auto'):
         physics=phy.verify(root,m,ref,chains,man)
         physics['chain_backend']=audit
     test=diagnose.check([m],ref,atlases,preview)
+    with np.load(trace,allow_pickle=False) as z:
+        must(('skirt_bake' in man)==('skirt_faces' in z),'skirt bake map mismatch')
+        if 'skirt_bake' in man:
+            import leg_collision
+            must(physical and not man['template_physics']['manual'],'unexpected skirt bake')
+            test['skirt_bake']=leg_collision.recheck(m,fi,z,man['skirt_bake'])
     review=man.get('leg_review',{})
     if review.get('status')=='SKIPPED':
         sides={g['side'] for g in man.get('leg_seams',[])}

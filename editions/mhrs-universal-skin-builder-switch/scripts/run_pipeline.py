@@ -109,7 +109,7 @@ def parse_choice(text):
             '不带物理骨骼':'static','无物理成品':'static','static':'static','stable':'static'}.get(text.strip().lower(),'ask')
 
 def main():
-    ap=argparse.ArgumentParser(allow_abbrev=False,description='精简源骨、对齐并重绑女性 pl279 模板 · 6.0.0-rc.2—switch 高密度 PMX → MHRS NSW 女性 pl279：自动减面 / 静态 / 模板物理')
+    ap=argparse.ArgumentParser(allow_abbrev=False,description='精简源骨、对齐并重绑女性 pl279 模板 · 6.0.0-rc.3—switch 高密度 PMX → MHRS NSW 女性 pl279：自动减面 / 静态 / 模板物理')
     ap.add_argument('--decimate',choices=('if_needed','never','always'),help='默认超过预算才减面')
     ap.add_argument('--vertex-budget',type=int,default=None)
     ap.add_argument('--seam-action',choices=list(menu.SEAMS),help='接缝不足时按本次用户决定继续修复、导出当前版本或跳过缺失专项')
@@ -267,8 +267,8 @@ def main():
                 trace=phy.candidates(data,rows);trace['xyz']=pos.astype('<f4')
                 plan=phy.build_plan(rows,trace['xyz'],ref,chains,required,trace,np.asarray(data['faces']).reshape(-1,3))
                 ctx=dict(trace=trace,plan=plan,chains=chains)
-                if info['enabled'] and info['status']=='PAIRED_PENDING_VERIFY' and (not required or 'skirt' in required):
-                    report['leg_collision']={}
+                if info['enabled'] and info['status'] in ('PAIRED_PENDING_VERIFY','EXPORT_UNVERIFIED') and (not required or 'skirt' in required):
+                    report['leg_collision']=dict(seam_status=info['status'],method='mesh_islands_v1',runtime='UNVERIFIED')
                     ctx.update(rows=rows,required=required,collision=report['leg_collision'])
                 elif info['status']=='SKIPPED':
                     report['leg_collision']=dict(status='SKIPPED',applied=False,reason=info['reason'])
@@ -282,7 +282,7 @@ def main():
             blob,src,fi=repair.search(data,ref,pos,norm,j,w,rg,cfg,uv,slots,out,doc,ctx);files[MESH]=blob
             if physical:files.update({MOD+k:v for k,v in assets.items()})
             for n in AUX: files[MOD+n]=(template/n).read_bytes()
-            report['stage']='STAGE'; np.savez_compressed(stage/'source_map.npz',vertices=src,faces=fi)
+            report['stage']='STAGE'; np.savez_compressed(stage/'source_map.npz',vertices=src,faces=fi,**(ctx.get('bake_map',{}) if physical else {}))
             resources={PREFIX+k:v for k,v in files.items()}
             import bone_export
             report['stage']='BONES'
@@ -293,6 +293,7 @@ def main():
             extra=dict(platform=verify.PLATFORM,texture_layout=verify.LAYOUT,edition=verify.EDITION)
             extra['template_binding']=rg['template_binding']
             extra['leg_review']=info.copy()
+            if physical and ctx.get('bake_map'):extra['skirt_bake']=report['leg_collision']
             if rg.get('leg_seams'):extra['leg_seams']=rg['leg_seams']
             if physical:
                 report['stage']='PHYSICS';extra['template_physics']=phy.export(stage,built,ctx,digest)

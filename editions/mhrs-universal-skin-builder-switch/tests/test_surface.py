@@ -13,6 +13,7 @@ from PIL import Image
 
 ROOT = Path(__file__).resolve().parents[1]
 sys.path.insert(0, str(ROOT / 'scripts'))
+import physics50 as phy
 import surface
 import tex_build
 import tex_io
@@ -24,6 +25,60 @@ def mock_mdf():
     mats = [dict(name=f'S{i}', shader=3, flags=0, mmtr='test/Surface.mmtr', refs=refs,
                  props=[('Tone',0,4,0)], block=bytes([i])*16) for i in range(7)]
     return surface._repack(struct.pack('<4sHHQ', b'MDF\0',1,7,0), mats, 'a'*12)
+
+
+class PhysicsFilesTest(unittest.TestCase):
+    def test_no_cross_pose_tradeoff(self):
+        import leg_collision as lc
+        x=np.arange(27,dtype=float).reshape(9,3); x[3]=x[0]
+        f=np.arange(9).reshape(3,3)
+        a={'run':np.array([5,0,3]),'roll':np.array([0,0,1])}
+        b={'run':np.array([0,0,2]),'roll':np.array([0,1,1])}
+        y,n=lc._islands(x,x+.001,f,a,b)
+        self.assertEqual(n,1)
+        np.testing.assert_array_equal(y[:6],x[:6])
+        np.testing.assert_array_equal(y[6:],x[6:]+.001)
+
+    def test_shared_seam_immobile(self):
+        import leg_collision as lc
+        x=np.array([[.1,0,0],[.13,0,0],[.12,.03,0],[.1,0,0],[.08,0,0],[.08,.03,0]],dtype='f').astype(float)
+        f=np.arange(6).reshape(2,3)
+        y=lc._propose(x,f,np.array([0]),{'poses':{'run':{'skirt_face_ids':[0]}}},.001999)
+        np.testing.assert_array_equal(y[[0,3,4,5]],x[[0,3,4,5]])
+        self.assertGreater(y[1,0],x[1,0]);self.assertLessEqual(np.linalg.norm(y-x,axis=1).max(),.002)
+
+    def test_active_skirt_export_is_model_only(self):
+        mesh = SimpleNamespace(b=b'mesh')
+        ctx = dict(trace={}, chains=[], plan=({'required': ['skirt']}, {}), stats={})
+        active = {'skirt': {'bones': ['panel']}}
+        with tempfile.TemporaryDirectory() as tmp, patch.object(phy, 'probes', return_value=active), \
+                patch.object(phy, 'heatmap', side_effect=lambda m, c, path: path.touch()):
+            root = Path(tmp) / 'candidate'
+            root.mkdir()
+            (root.parent / 'Claude279Motion.lua').touch()
+            spec = phy.export(root, mesh, ctx, '1'*64)
+            expected = {'physics_report.json', 'physics_trace.npz', 'physics_weights.png'}
+            self.assertEqual({p.name for p in root.iterdir()}, expected)
+            self.assertEqual(set(spec['files']), expected)
+            report = json.loads((root / 'physics_report.json').read_bytes())
+            self.assertEqual(report['active'], active)
+            self.assertNotIn('drape', report)
+
+    def test_reject_unlisted_lua(self):
+        for name in ('Pl279Motion.lua', 'nested/other.LuA'):
+            with self.subTest(name=name), tempfile.TemporaryDirectory() as tmp:
+                path = Path(tmp) / name
+                path.parent.mkdir(exist_ok=True)
+                path.touch()
+                with self.assertRaisesRegex(ValueError, 'Lua'):
+                    phy.verify(Path(tmp), None, None, [], {})
+                self.assertTrue(path.exists())
+
+    def test_reject_legacy_manifest_without_script(self):
+        files = dict.fromkeys((*phy.FILES, 'Pl279Motion.lua'), '0'*64)
+        man = dict(template_physics=dict(required=['skirt'], files=files))
+        with tempfile.TemporaryDirectory() as tmp, self.assertRaisesRegex(ValueError, 'manifest'):
+            phy.verify(Path(tmp), None, None, [], man)
 
 
 class TextureTest(unittest.TestCase):

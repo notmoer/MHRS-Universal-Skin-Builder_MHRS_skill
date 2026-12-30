@@ -1,5 +1,12 @@
 # CHANGELOG
 
+## 6.0.0-rc.3—PC
+
+- RC2 的动态补偿需在游戏中另行启用脚本。自动物理现保留原模板物理，不再附带 `Pl279Motion.lua`。旧 Motion 命令仅供独立开发，默认不运行。
+- 在模型阶段，对能可靠区分的裙面和腿面逐姿态统计相交三角形对数。仅当总数下降、各姿态均不增加且原有验收通过时，才应用局部修形。`leg_collision` 与接缝验证分开报告。离线修形不等同于运行时动态补偿，仍需实机复测。
+- RC2 required a separate script for in-game compensation. Automatic builds now retain template physics without shipping `Pl279Motion.lua`. Legacy Motion remains a separate, opt-in development tool.
+- During fitting, the builder counts intersecting triangle pairs across poses where it can reliably identify skirt and leg surfaces. It applies a local adjustment only if the total falls, no pose worsens and existing checks pass. `leg_collision` is separate from seam verification. Offline fitting cannot replace live script responses or in-game testing.
+
 ## 6.0.0-rc.2—PC
 
 - 清理眼区透明遮挡。基于既有骨骼实现自动物理下垂，并补偿后裙摆与大腿的碰撞。

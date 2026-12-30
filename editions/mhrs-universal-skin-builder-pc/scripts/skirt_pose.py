@@ -151,7 +151,7 @@ def _picture(draw, n, name, a, b, hit):
         draw.text((x+60+i*164,y+225),['XY','ZY'][i],fill='#adbcd8')
 
 
-def _evaluate(skel, fitted, tri, si, li, visualize=False):
+def _evaluate(skel, fitted, tri, si, li, visualize=False, per_face=None):
     import diagnose
     pos, _, j, w, _ = fitted
     if len(diagnose.POSES) != 11 or np.any(w.sum(1)!=255) or np.any((w>0).sum(1)>6):
@@ -176,6 +176,8 @@ def _evaluate(skel, fitted, tri, si, li, visualize=False):
             raise ValueError('nonfinite posed coordinates')
         a,b = p[fa],p[fb]
         hit = pairs(a,b)
+        if per_face is not None:
+            per_face[name] = np.bincount(hit[:,0], minlength=len(si))
         sf, lf = np.unique(si[hit[:,0]]), np.unique(li[hit[:,1]])
         stats[name] = dict(pairs=len(hit), skirt_faces=len(sf), leg_faces=len(lf),
                            skirt_face_ids=sf.tolist(), leg_face_ids=lf.tolist())

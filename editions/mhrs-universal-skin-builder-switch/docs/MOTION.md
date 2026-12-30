@@ -1,8 +1,8 @@
-# MHRS Universal Skin Builder v6.0.0-rc.2 · NSW 动态制作与定制
+# MHRS Universal Skin Builder v6.0.0-rc.3 · NSW 旧 Motion 独立开发工具
 
 [返回首页](../README.md) · [模板](TEMPLATES.md) · [姿态](POSE.md) · [实验链](CHAIN48.md)
 
-仅在用户本次选择 1 后使用。退出 4 先按提示询问，不自动导出。两轮子构建共用同一任务的接缝决定，参见 [接缝处理](AI_REPAIR.md)。
+**非默认流程。** 普通自动物理保留模板物理，不生成额外 Lua。下列脚本、依赖、报告和对照测试仅适用于用户明确要求的独立 Motion 开发流程，且本次须已选择 1。退出 4 先按提示询问，不自动导出。两轮子构建共用同一任务的接缝决定，参见 [接缝处理](AI_REPAIR.md)。
 
 ## 从原始模型开始
 

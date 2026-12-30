@@ -192,17 +192,6 @@ def report(mesh,chains,plan,stats,digest):
     return dict(format='PL279-TEMPLATE-1',runtime='UNVERIFIED',source_sha256=digest,mesh_sha256=sha_bytes(mesh.b),active=active,inactive=sorted(set(PARTS)-set(active)),transfer=stats,chains=chains,plan=plan,probe='FK 0.07/0/0.035 rad; not a solver or collision test')
 
 
-DRAPE='Pl279Motion.lua'
-
-
-def _lua(value):
-    if isinstance(value,dict):return '{'+','.join(k+'='+_lua(v) for k,v in value.items())+'}'
-    if isinstance(value,list):return '{'+','.join(map(_lua,value))+'}'
-    if isinstance(value,str):return json.dumps(value)
-    check(np.isfinite(value),'non-finite motion coefficient')
-    return '%.9g'%value
-
-
 def _leg_ratios(mesh,sk):
     # Estimate the surface in the middle of each segment, excluding skirt skin.
     stream=mesh.streams[4];xyz=mesh.streams[0].view('<f4');ratios={};evidence={}
@@ -266,34 +255,26 @@ def skirt_samples(mesh,sk,report):
     return samples
 
 
-def drape(mesh,result,manual):
-    from pathlib import Path
-    if manual or 'skirt' not in result['active']:return None
-    sk=diagnose._Rig(mesh);samples=skirt_samples(mesh,sk,result);ratios,evidence=_leg_ratios(mesh,sk)
-    text=(Path(__file__).resolve().parents[1]/'motion/motion.in.lua').read_text(encoding='utf8')
-    code=(text.replace('__SAMPLES__',_lua(samples)).replace('__RATIOS__',_lua(ratios))
-          .replace('cc10a36a1f',result['source_sha256'][:10]).replace('Claude','pl279')
-          .replace('hair=true,skirt=true','hair=false,skirt=true')).encode('utf8')
-    result['drape']=dict(file=DRAPE,sha256=sha_bytes(code),default_enabled=False,mode='REFramework',
-                         bones=len(samples),rear=[q['name'] for q in samples if q['rear']],
-                         points=sum(len(q['cloud'])+len(q['thigh']) for q in samples),
-                         legs=evidence,runtime='UNVERIFIED')
-    return code
+def check_no_lua(root):
+    """Inspect only the candidate, never a standalone Motion project above it."""
+    for path in root.rglob('*'):
+        if path.name.lower().endswith('.lua'):
+            check(not path.is_symlink() and path.is_dir(),'候选目录含 Lua 脚本：'+str(path.relative_to(root)))
 
 
 def export(stage,mesh,ctx,digest):
+    check_no_lua(stage)
     np.savez_compressed(stage/FILES[1],**ctx['trace'])
     result=report(mesh,ctx['chains'],ctx['plan'][0],ctx['stats'],digest)
-    code=drape(mesh,result,ctx.get('manual'))
-    if code:(stage/DRAPE).write_bytes(code)
     (stage/FILES[0]).write_text(json.dumps(result,ensure_ascii=False,allow_nan=False,indent=2),encoding='utf8')
     heatmap(mesh,ctx['chains'],stage/FILES[2])
-    names=FILES+((DRAPE,) if code else ())
-    return dict(required=result['plan']['required'],manual=bool(ctx.get('manual')),files={n:sha_file(stage/n) for n in names})
+    return dict(required=result['plan']['required'],manual=bool(ctx.get('manual')),files={n:sha_file(stage/n) for n in FILES})
 
 
 def verify(root,mesh,ref,chains,man):
+    check_no_lua(root)
     spec=man['template_physics'];required=spec['required']
+    check(isinstance(spec.get('files'),dict) and set(spec['files'])==set(FILES),'physics manifest mismatch')
     check(required==[] or request(','.join(required))==required,'请求异常')
     for n in FILES:
         path=root/n
@@ -313,10 +294,5 @@ def verify(root,mesh,ref,chains,man):
     j,w,stats=split(ref,plan,base[:,:8],base[:,8:]);check(np.array_equal(np.column_stack([j,w])[source],mesh.streams[4]),'蒙皮回算不一致')
     if spec.get('manual') is True:manual50.check_transfer(plan,stats,j,w,ref)
     result=report(mesh,chains,plan[0],stats,man['source_sha256'])
-    code=drape(mesh,result,spec.get('manual'));path=root/DRAPE
-    check(set(spec['files'])==set(FILES)|({DRAPE} if code else set()),'motion manifest mismatch')
-    check(not path.is_symlink() and (path.is_file() and path.stat().st_size==len(code) and
-          path.read_bytes()==code and sha_bytes(code)==spec['files'][DRAPE] if code else not path.exists()),
-          'skirt script differs from final skin')
     check(result==json.loads((root/FILES[0]).read_bytes()),'物理报告回算不符')
-    return dict(ok=True,active=result['active'],inactive=result['inactive'],drape=result.get('drape'),runtime='UNVERIFIED')
+    return dict(ok=True,active=result['active'],inactive=result['inactive'],runtime='UNVERIFIED')

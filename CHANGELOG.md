@@ -1,5 +1,11 @@
 # CHANGELOG
 
+## 6.0.0-rc.3 — PC & Switch
+
+- 已能基本识别裙摆骨骼，初步支持裙摆物理。使用匹配的模板骨链和蒙皮权重定位裙面，不再单靠材质名称。
+- 将裙腿相交检测与局部修形整合到自动制模流程，直接写入模型，不再随自动制模成品附加 Lua。腿缝证据和裙面修正分别验收。
+- Basic skirt bone recognition and initial template-based skirt physics. Local mesh corrections are baked during conversion and checked across 11 poses. No extra Lua file in automatic builds. Offline checks only; clipping can remain.
+
 ## 6.0.0-rc.2 — PC & Switch
 
 - 修复 BC7 透明遮罩的零值偏差，按材质名和贴图名清理眼区低透明残留，保留虹膜和高光。[眼部对比图](docs/images/eye-comparison-6.0.0-rc.2.jpg)
